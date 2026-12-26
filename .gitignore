@@ -1,6 +1,12 @@
 # Generated release archives
 release/
 
+# Android build outputs / synced assets
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/game/
+android/app/src/main/res/mipmap-xxxhdpi/
+
 # Local handoff / submission archives
 /*.zip
 

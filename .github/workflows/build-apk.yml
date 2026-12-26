@@ -1,0 +1,61 @@
+name: Build Iceberg Crew Android APK
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "games/floe-keeper/**"
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync offline game assets into Android project
+        run: |
+          rm -rf android/app/src/main/assets/game
+          mkdir -p android/app/src/main/assets/game
+          for f in index.html style.css cut-geometry.js ice-render.js game.js \
+            animal-models-penguin-fox.js animal-models-mammals.js animal-render.js \
+            floe-breakup.js ice-audio.js water-audio.js animal-audio.js \
+            underside-levels.js underside-rules.js underside-render.js \
+            underside-material.js underside-volume.js training.js \
+            iceberg-crew-logo.png floe-crew-icon.png missions.json; do
+            cp "games/floe-keeper/$f" "android/app/src/main/assets/game/$f"
+          done
+          sed -i 's|<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>||g' android/app/src/main/assets/game/index.html
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          cp games/floe-keeper/floe-crew-icon.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Ensure Android SDK 33 & licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-33" "build-tools;33.0.0"
+
+      - name: Set up Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.4"
+
+      - name: Build Debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload installable Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: iceberg-crew-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
