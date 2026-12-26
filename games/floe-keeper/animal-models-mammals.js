@@ -77,21 +77,25 @@
   }, 16, 24);
 
   function eye(side, x, y, z, size, seal) {
-    const socket = seal ? '#6b7b80' : '#aaa99e';
-    const iris = seal ? '#283235' : '#352a24';
+    const s = size * 1.18;
+    const socket = seal ? '#5c6c72' : '#9a988e';
+    const iris = seal ? '#222c30' : '#2e241f';
     const material = { group: 'eye', material: 'eye' };
     return [
-      sphere([side * x, y, z], [size * 1.07, size * .96, size * .62], socket, {
-        ...material, gloss: .15, rotation: [.16, side * .29, 0]
+      sphere([side * x, y, z], [s * 1.07, s * 1.01, s * .64], socket, {
+        ...material, gloss: .20, rotation: [.16, side * .29, 0]
       }),
-      sphere([side * x, y, z + size * .29], [size * .88, size * .80, size * .57], iris, {
-        ...material, gloss: .62, rotation: [.16, side * .29, 0]
+      sphere([side * x, y, z + s * .30], [s * .90, s * .86, s * .58], iris, {
+        ...material, gloss: .74, rotation: [.16, side * .29, 0]
       }),
-      sphere([side * x + size * .08, y - size * .02, z + size * .66], [size * .63, size * .65, size * .26], '#111c20', {
-        ...material, gloss: .72, rotation: [.17, side * .29, 0]
+      sphere([side * x + s * .05, y - s * .01, z + s * .67], [s * .68, s * .72, s * .27], '#0f161a', {
+        ...material, gloss: .88, rotation: [.17, side * .29, 0]
       }),
-      sphere([side * x - size * .25, y + size * .31, z + size * .85], [size * .19, size * .17, size * .08], '#f5fbff', {
-        ...material, gloss: .34
+      sphere([side * x - s * .25, y + s * .30, z + s * .87], [s * .27, s * .25, s * .09], '#ffffff', {
+        ...material, gloss: .35
+      }),
+      sphere([side * x + s * .22, y - s * .24, z + s * .85], [s * .13, s * .12, s * .06], '#e4f6ff', {
+        ...material, gloss: .30
       })
     ];
   }
@@ -110,7 +114,10 @@
 
   function sealCheek(side) {
     return [
-      fur('sphere', [side * .102, .686, .756], [.152, .105, .117], '#e1dfd0', {
+      fur('sphere', [side * .255, .79, .685], [.074, .042, .028], '#f4b0b0', {
+        group: 'head', rotation: [0, side * .45, 0]
+      }),
+      fur('sphere', [side * .102, .686, .756], [.158, .112, .122], '#eceae0', {
         group: 'head', rotation: [0, side * .26, side * -.13]
       }),
       sphere([side * .159, .694, .856], [.018, .015, .009], '#8e9184', { group: 'head' }),
@@ -139,7 +146,7 @@
       fur('sphere', [0, .407, .259], [.391, .350, .387], '#c5ccc6', { gloss: .13 }),
       ...sealFlippers(-1, 'left-limb'),
       ...sealFlippers(1, 'right-limb'),
-      fur('sealSkull', [0, .835, .416], [.403, .374, .381], '#b8c1bc', {
+      fur('sealSkull', [0, .845, .416], [.428, .398, .405], '#c9d1cb', {
         group: 'head', gloss: .18
       }),
       fur('bearMuzzle', [0, .699, .671], [.251, .175, .206], '#d5d6ca', { group: 'head' }),
@@ -178,7 +185,7 @@
       fur('sphere', [side * .30, 1.478, .127], [.145, .151, .126], '#dce0d5', {
         group: 'head', rotation: [.10, side * -.23, side * -.15]
       }),
-      fur('sphere', [side * .317, 1.478, .218], [.094, .090, .054], '#aca194', {
+      fur('sphere', [side * .317, 1.498, .218], [.102, .098, .056], '#dfb0aa', {
         group: 'head', rotation: [0, side * -.26, side * -.20]
       })
     ];
@@ -199,7 +206,13 @@
       ...bearForeleg(1, 'right-limb'),
       ...bearEar(-1),
       ...bearEar(1),
-      fur('bearSkull', [0, 1.162, .227], [.407, .392, .426], '#efeddf', { group: 'head' }),
+      fur('bearSkull', [0, 1.18, .227], [.438, .422, .452], '#f6f3e8', { group: 'head' }),
+      fur('sphere', [-.268, 1.11, .515], [.082, .048, .032], '#f4b2b2', {
+        group: 'head', rotation: [0, -.46, 0]
+      }),
+      fur('sphere', [.268, 1.11, .515], [.082, .048, .032], '#f4b2b2', {
+        group: 'head', rotation: [0, .46, 0]
+      }),
       ...eye(-1, .174, 1.221, .576, .074, false),
       ...eye(1, .174, 1.221, .576, .074, false),
       fur('bearMuzzle', [0, 1.055, .652], [.253, .168, .302], '#eae4d4', {

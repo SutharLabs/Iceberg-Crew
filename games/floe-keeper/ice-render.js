@@ -77,15 +77,16 @@
     const veinWidth = mineralVeins(u * 8 + warp * .38, v * 7 + reflected * .22);
     const vein = (1 - smooth(.008, .095, veinWidth)) * (.26 + .74 * medium);
     const reflection = smooth(.49, .88, reflected) * 20;
-    const sand = (tooth - .5) * (5 + 22 * frost);
-    const sparkle = smooth(.975, 1, tooth) * 36 * frost;
-    const detail = (fine - .5) * 14 + (medium - .5) * 16 + reflection + sand + sparkle;
-    const waterPocket = smooth(.4, .75, medium) * (1 - frost);
-    const scattering = (waterPocket * 15 + vein * 26) * (1 - frost);
-    const light = 1 - v * .24 - u * .13;
-    data[offset] = mix(88 - scattering, 235, frost) * light + detail;
-    data[offset + 1] = mix(167 - scattering * .78, 249, frost) * (.87 + .13 * light) + detail * .63;
-    data[offset + 2] = mix(195 - scattering * .49, 252, frost) * (.84 + .16 * light) + detail * .44;
+    const sand = (tooth - .5) * (6 + 26 * frost);
+    const sparkle = smooth(.968, 1, tooth) * 52 * frost;
+    const microSlope = (noise(u * 28 + .15, v * 26, 15) - medium) * 24;
+    const detail = (fine - .5) * 16 + (medium - .5) * 18 + microSlope + reflection + sand + sparkle;
+    const waterPocket = smooth(.36, .74, medium) * (1 - frost);
+    const scattering = (waterPocket * 20 + vein * 34) * (1 - frost);
+    const light = 1.04 - v * .26 - u * .15;
+    data[offset] = mix(72 - scattering, 240, frost) * light + detail;
+    data[offset + 1] = mix(164 - scattering * .72, 251, frost) * (.86 + .14 * light) + detail * .66;
+    data[offset + 2] = mix(202 - scattering * .42, 255, frost) * (.85 + .15 * light) + detail * .48;
   }
 
   function paintSection(data, offset, u, v, x, y) {
@@ -205,18 +206,21 @@
   function drawWaterline(context, points, dx, depth) {
     context.save();
     trace(context, points, true, dx, depth);
-    context.shadowBlur = 21;
-    context.shadowOffsetY = 8;
-    context.shadowColor = 'rgba(1, 15, 24, .82)';
-    context.fillStyle = '#164357';
+    context.shadowBlur = 26;
+    context.shadowOffsetY = 9;
+    context.shadowColor = 'rgba(1, 12, 22, .88)';
+    context.fillStyle = '#113a4e';
     context.fill();
     context.shadowBlur = 0;
     context.shadowOffsetY = 0;
-    context.lineWidth = 8;
-    context.strokeStyle = 'rgba(65, 176, 203, .17)';
+    context.lineWidth = 14;
+    context.strokeStyle = 'rgba(42, 168, 206, .11)';
     context.stroke();
-    context.lineWidth = 1.4;
-    context.strokeStyle = 'rgba(156, 220, 226, .4)';
+    context.lineWidth = 6.5;
+    context.strokeStyle = 'rgba(92, 206, 232, .22)';
+    context.stroke();
+    context.lineWidth = 1.6;
+    context.strokeStyle = 'rgba(182, 238, 248, .50)';
     context.stroke();
     context.restore();
   }
@@ -255,12 +259,20 @@
       context.fillRect(0, 0, 1, 1);
       if (fresh) {
         const shine = context.createLinearGradient(0, 0, .55, .78);
-        shine.addColorStop(0, 'rgba(232, 251, 255, .69)');
-        shine.addColorStop(.28, 'rgba(121, 218, 236, .45)');
-        shine.addColorStop(.65, 'rgba(6, 80, 121, .27)');
-        shine.addColorStop(1, 'rgba(118, 231, 252, .40)');
+        shine.addColorStop(0, 'rgba(236, 253, 255, .78)');
+        shine.addColorStop(.22, 'rgba(130, 228, 246, .52)');
+        shine.addColorStop(.58, 'rgba(12, 92, 134, .32)');
+        shine.addColorStop(1, 'rgba(132, 238, 255, .48)');
         context.fillStyle = shine;
         context.fillRect(0, 0, 1, 1);
+      } else {
+        // Subtle undercut shadow right below the wind-worn snow lip.
+        const lipShadow = context.createLinearGradient(0, 0, 0, .28);
+        lipShadow.addColorStop(0, 'rgba(224, 248, 255, .36)');
+        lipShadow.addColorStop(.35, 'rgba(16, 62, 92, .22)');
+        lipShadow.addColorStop(1, 'rgba(16, 62, 92, 0)');
+        context.fillStyle = lipShadow;
+        context.fillRect(0, 0, 1, .28);
       }
       context.restore();
     }
@@ -306,18 +318,21 @@
     context.fillStyle = sheen;
     context.fillRect(geometry.x, geometry.y, geometry.w, geometry.h);
 
-    context.strokeStyle = 'rgba(24, 96, 122, .29)';
-    context.lineWidth = 10;
+    context.strokeStyle = 'rgba(20, 86, 114, .34)';
+    context.lineWidth = 12;
     context.stroke();
-    context.strokeStyle = 'rgba(226, 250, 253, .56)';
-    context.lineWidth = 4;
+    context.strokeStyle = 'rgba(138, 224, 242, .42)';
+    context.lineWidth = 6;
+    context.stroke();
+    context.strokeStyle = 'rgba(238, 253, 255, .72)';
+    context.lineWidth = 3.2;
     context.stroke();
     drawCrossSections(context, cutEdges);
     context.restore();
 
     trace(context, points, true);
-    context.strokeStyle = 'rgba(230, 254, 255, .74)';
-    context.lineWidth = 1.15;
+    context.strokeStyle = 'rgba(240, 255, 255, .82)';
+    context.lineWidth = 1.25;
     context.stroke();
     context.restore();
   }

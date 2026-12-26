@@ -62,34 +62,84 @@
     void main() {
       float aboveWater = 1.0 - smoothstep(uWaterline - .8, uWaterline + 2.0, vScreenY);
       if (aboveWater < .01) discard;
-      vec3 n = normalize(vNormal);
-      vec3 light = normalize(vec3(-0.52, 0.82, 0.58));
+      vec3 baseNormal = normalize(vNormal);
+      vec3 light = normalize(vec3(-0.48, 0.80, 0.62));
+      vec3 fillLight = normalize(vec3(0.68, 0.18, 0.55));
       vec3 camera = vec3(0.0, uCamera);
       vec3 halfLight = normalize(light + camera);
-      float lambert = max(dot(n, light), 0.0);
-      float sky = 0.5 + n.y * 0.5;
-      float rim = pow(1.0 - max(dot(camera, n), 0.0), 2.8);
-      vec3 fill = mix(vec3(0.23, 0.33, 0.42), vec3(0.39, 0.46, 0.51), sky);
+
       vec2 coat = vec2(vCoat.x + .39 * vCoat.z, vCoat.y + .23 * vCoat.z);
-      float grain = noise(coat * vec2(74.0, 26.0));
-      float soft = noise(coat * 9.0) - .5;
+      float grain = noise(coat * vec2(78.0, 29.0));
+      float grainDx = noise((coat + vec2(0.015, 0.0)) * vec2(78.0, 29.0)) - grain;
+      float grainDy = noise((coat + vec2(0.0, 0.015)) * vec2(78.0, 29.0)) - grain;
+      float fine = noise(coat * vec2(150.0, 62.0)) - .5;
+      float soft = noise(coat * 9.5) - .5;
+
       float fur = float(uMaterial > .5 && uMaterial < 1.5 || uMaterial > 4.5);
       float feather = float(uMaterial > 1.5 && uMaterial < 2.5);
       float skin = float(uMaterial > 2.5 && uMaterial < 3.5);
-      float texture = 1.0 + (grain - .5) * (.22 * fur + .13 * skin + .18 * feather) + soft * (.16 * fur + .12 * feather);
+      float isEye = float(uMaterial > 3.5 && uMaterial < 4.5);
+
+      // Perturb shading normal with procedural fur/feather micro-relief so coats catch real light.
+      float bumpStrength = fur * 0.42 + feather * 0.34 + skin * 0.12;
+      vec3 n = normalize(baseNormal + vec3(grainDx, grainDy, fine * 0.25) * bumpStrength);
+
+      float ndotl = dot(n, light);
+      // Soft wrap diffuse mimics light scattering deep inside thick arctic fur and plumage.
+      float wrap = max((ndotl + (fur * 0.42 + feather * 0.30 + skin * 0.18)) / (1.0 + fur * 0.42 + feather * 0.30 + skin * 0.18), 0.0);
+      float lambert = max(ndotl, 0.0);
+      float sideFill = max(dot(n, fillLight), 0.0);
+      float sky = 0.5 + baseNormal.y * 0.5;
+      float ndotv = max(dot(camera, n), 0.0);
+      float fresnel = pow(1.0 - ndotv, mix(3.2, 2.3, fur + feather * 0.5));
+
+      // Subtle contact/underside ambient occlusion where limbs, belly, and paws meet the snow.
+      float ao = mix(0.68, 1.0, smoothstep(-0.85, 0.35, baseNormal.y + vCoat.y * 0.32));
+      // Warm arctic sunlight key + plush sky zenith + soft cyan ice-bounce from below.
+      vec3 skyFill = mix(vec3(0.24, 0.40, 0.50), vec3(0.49, 0.60, 0.72), sky);
+      vec3 iceBounce = vec3(0.18, 0.39, 0.48) * pow(max(-baseNormal.y, 0.0), 1.35);
+      vec3 sunColor = vec3(1.02, 0.96, 0.85);
+      vec3 sideColor = vec3(0.30, 0.46, 0.58) * sideFill * 0.58;
+
+      float texture = 1.0 + (grain - .5) * (.26 * fur + .14 * skin + .20 * feather)
+                    + fine * (.11 * fur + .08 * feather)
+                    + soft * (.18 * fur + .12 * feather);
       if (uMaterial > 4.5) {
         vec2 rings = vec2(vCoat.x + .54 * vCoat.y, vCoat.z + .28 * vCoat.y) * vec2(3.5, 4.9);
-        texture *= 1.0 - sealMarks(rings + vec2(soft*.35,grain*.13));
+        texture *= 1.0 - sealMarks(rings + vec2(soft * .35, grain * .13)) * 1.18;
       }
       if (feather > .5) {
-        texture -= .045 * smoothstep(.73, .95, sin(coat.y * 101.0 + noise(coat * 16.0) * 2.2 + coat.x * coat.x * 6.0));
+        float shingle = smoothstep(.68, .96, sin(coat.y * 108.0 + noise(coat * 16.0) * 2.4 + coat.x * coat.x * 6.5));
+        texture -= .065 * shingle;
       }
+
       vec3 base = pow(clamp(uColor * texture, 0.0, 1.0), vec3(2.2));
-      vec3 shaded = base * (fill + lambert * vec3(0.69, 0.67, 0.58));
-      float sheen = rim * (0.035 + grain * fur * .06 + feather * .018) * sky;
-      shaded += pow(max(dot(n, halfLight), 0.0), mix(8.0, 56.0, uGloss)) * mix(0.018, 0.42, uGloss);
-      shaded += sheen * vec3(.55,.83,1.0);
-      vec3 color = pow(clamp(shaded, 0.0, 1.0), vec3(0.4545));
+      vec3 diffuseTerm = mix(lambert, wrap, fur * 0.65 + feather * 0.45 + skin * 0.25) * sunColor;
+      vec3 shaded = base * ((skyFill + iceBounce) * ao + diffuseTerm * 0.86 + sideColor);
+
+      // Subtle subsurface back-scatter rim on fur edges and translucent ear/flipper tips.
+      float sss = pow(clamp(dot(camera, -light + n * 0.55), 0.0, 1.0), 2.4) * (fur * 0.20 + feather * 0.14 + skin * 0.10);
+      shaded += base * sss * vec3(0.85, 0.96, 1.0);
+
+      // Velvet plush fur/feather sheen rim lit softly by the sky.
+      float sheen = fresnel * (0.075 + grain * fur * .17 + feather * .085) * (0.50 + sky * 0.50);
+      shaded += sheen * vec3(.78, .93, 1.0);
+
+      // Dual-lobe specular: soft satin coat + crisp wet specular for noses & corneal eyes.
+      float specPower = mix(10.0, 76.0, uGloss);
+      float spec = pow(max(dot(n, halfLight), 0.0), specPower) * mix(0.024, 0.56, uGloss);
+      shaded += spec * mix(vec3(0.95, 0.98, 1.0), vec3(1.0), isEye);
+
+      if (isEye > 0.5) {
+        // Corneal sky-horizon Fresnel reflection makes eyes read as glossy living lenses.
+        float eyeSky = smoothstep(-0.08, 0.45, reflect(-camera, baseNormal).y);
+        float eyeFres = pow(1.0 - max(dot(camera, baseNormal), 0.0), 2.2);
+        shaded += mix(vec3(0.08, 0.24, 0.34), vec3(0.75, 0.92, 1.0), eyeSky) * eyeFres * 0.55;
+      }
+
+      // Filmic shoulder roll-off keeps bright polar bear fur and snow glints unclipped.
+      vec3 mapped = shaded / (shaded + vec3(0.85)) * 1.18;
+      vec3 color = pow(clamp(mapped, 0.0, 1.0), vec3(0.4545));
       gl_FragColor = vec4(color * aboveWater, aboveWater);
     }`;
 

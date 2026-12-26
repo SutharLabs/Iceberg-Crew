@@ -326,7 +326,7 @@
     if (!poly.length || lost || breakup) return;
     const props = computeMassProperties(poly, crew, !!undersideBoard);
     const leanMag = Math.abs(props.leverX);
-    if (!isDragging && leanMag < 0.012 && Math.abs(tilt) < 0.014) return;
+    if (!isDragging && leanMag < (undersideBoard ? 0.012 : 0.028) && Math.abs(tilt) < (undersideBoard ? 0.014 : 0.026)) return;
     const pivot = screen(props.buoyancyCenter);
     const comPt = screen(props.com);
     const c = Math.cos(tilt), s = Math.sin(tilt);
@@ -340,7 +340,7 @@
     const color = heavy ? '#ff8d7d' : Math.abs(props.targetTilt) > 0.04 ? '#ffcf72' : '#9fffe5';
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.globalAlpha = isDragging ? .85 : .55;
+    ctx.globalAlpha = isDragging ? .85 : (undersideBoard ? .62 : .48);
     ctx.lineWidth = 1.4;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();

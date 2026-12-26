@@ -112,26 +112,32 @@
       float snowCrystals = (granules - 0.5) * 0.104 + (grain - 0.5) * 0.063 + (flecks - 0.5) * 0.052;
       solid = mix(solid, snow + snowCrystals, frost * (1.0 - fresh * 0.29));
 
-      // New faces scatter through the ice instead of weathered frost collected on the old rim.
-      float fractureGrain = smoothstep(0.46, 0.89, noise(vec2(p.x * 38.0 + p.y * 9.0, p.z * 19.0 + p.y * 3.1)));
-      vec3 exposed = mix(vec3(0.104, 0.385, 0.514), vec3(0.337, 0.712, 0.771), cloud * 0.49 + fractureGrain * 0.34);
-      solid = mix(solid, exposed, fresh * 0.72);
-      solid += vec3(0.20, 0.34, 0.37) * fresh * (strata * 0.24 + fractureGrain * 0.10);
-      solid += vec3(0.04, 0.07, 0.08) * bevel * (0.27 + fractureGrain * 0.51);
+      // Subtle underwater caustic ribbons refracted down through the arctic sea.
+      float causticWave = sin(field.x * 26.0 + field.y * 8.0 + cloud * 4.2) * sin(field.x * 19.0 - field.y * 14.0 + granules * 2.5);
+      float caustics = pow(max(causticWave, 0.0), 3.0) * smoothstep(0.18, 0.42, p.y) * (1.0 - smoothstep(0.55, 0.98, p.y)) * (1.0 - frost);
+      solid += vec3(0.10, 0.28, 0.34) * caustics * (0.45 + fresh * 0.55);
+
+      // New faces scatter brightly through fresh crystalline glacial-cyan ice.
+      float fractureGrain = smoothstep(0.40, 0.86, noise(vec2(p.x * 42.0 + p.y * 11.0, p.z * 21.0 + p.y * 3.4)));
+      vec3 exposed = mix(vec3(0.14, 0.50, 0.68), vec3(0.54, 0.89, 0.96), cloud * 0.45 + fractureGrain * 0.40);
+      solid = mix(solid, exposed, fresh * 0.88);
+      solid += vec3(0.28, 0.49, 0.54) * fresh * (strata * 0.30 + fractureGrain * 0.16);
+      solid += vec3(0.08, 0.14, 0.16) * bevel * (0.34 + fractureGrain * 0.56);
 
       vec3 view = normalize(vec3(0.0, 0.08, 1.0));
       vec3 light = normalize(vec3(-0.48, 0.79, 0.61));
       vec3 halfAngle = normalize(view + light);
-      vec3 surfaceNormal = normalize(n + vec3((granules - grain) * 0.18, (threads - 0.5) * 0.16, 0.0));
-      vec3 polish = normalize(surfaceNormal + vec3((flecks - 0.5) * 0.05, (grain - 0.5) * 0.11, 0.0));
+      vec3 surfaceNormal = normalize(n + vec3((granules - grain) * 0.22, (threads - 0.5) * 0.19, 0.0));
+      vec3 polish = normalize(surfaceNormal + vec3((flecks - 0.5) * 0.06, (grain - 0.5) * 0.12, 0.0));
       float direct = max(dot(n, light), 0.0);
       float relief = max(dot(surfaceNormal, light), 0.0) - direct;
-      float rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.65);
-      float highlight = pow(max(dot(polish, halfAngle), 0.0), mix(48.0, 17.0, frost));
-      float mineral = highlight * (0.075 + fresh * 0.40 + bevel * 0.18 + frost * 0.06);
-      vec3 color = solid * (0.62 + direct * 0.49 + relief * 0.33 + up * 0.07);
-      color += rim * vec3(0.100, 0.198, 0.238) * (0.32 + fresh * 0.36 + bevel * 0.42);
-      color += mineral * vec3(0.73, 0.93, 0.97);
+      float rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.55);
+      float highlight = pow(max(dot(polish, halfAngle), 0.0), mix(56.0, 18.0, frost));
+      float sharpGlint = pow(max(dot(polish, halfAngle), 0.0), 110.0) * (fresh * 0.48 + bevel * 0.28);
+      float mineral = highlight * (0.085 + fresh * 0.44 + bevel * 0.20 + frost * 0.07) + sharpGlint;
+      vec3 color = solid * (0.58 + direct * 0.52 + relief * 0.38 + up * 0.09);
+      color += rim * vec3(0.14, 0.27, 0.33) * (0.35 + fresh * 0.44 + bevel * 0.48);
+      color += mineral * vec3(0.78, 0.95, 1.0);
       gl_FragColor = vec4(clamp(color, vec3(0.0), vec3(1.0)), 1.0);
     }`;
 

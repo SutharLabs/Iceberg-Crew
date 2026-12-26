@@ -112,8 +112,8 @@
   });
 
   const head = 'head', eye = 'eye', left = 'left-limb', right = 'right-limb', tail = 'tail';
-  const penguinFace = {at: [0, 1.206, .044], size: [.327, .325, .31], group: head, material: 'feather'};
-  const foxFace = {at: [0, 1.034, .193], size: [.363, .291, .345], group: head, material: 'fur'};
+  const penguinFace = {at: [0, 1.215, .046], size: [.358, .354, .336], group: head, material: 'feather'};
+  const foxFace = {at: [0, 1.045, .195], size: [.392, .316, .368], group: head, material: 'fur'};
   const foxBrush = {
     at: [.535, .219, -.206], size: [.156, .425, .252], rotation: [0, -.18, -1.33], group: tail, material: 'fur'
   };
@@ -136,15 +136,17 @@
         rotation: [0, side * .12 + toe * .15, 0], color: '#5b5963', gloss: .32, material: 'skin'
       }))),
       {mesh: 'penguinHead', ...penguinFace, color: '#2d353e', gloss: .16},
-      {mesh: 'penguinLeftCheek', ...penguinFace, color: '#e3e0d7', gloss: .09},
-      {mesh: 'penguinRightCheek', ...penguinFace, color: '#e3e0d7', gloss: .09},
-      {mesh: 'penguinBill', at: [0, 1.137, .37], size: [.069, .153, .062], rotation: [1.63, 0, 0], color: '#303137', gloss: .34, material: 'skin', group: head},
-      {mesh: 'sphere', at: [0, 1.091, .421], size: [.055, .022, .093], rotation: [-.16, 0, 0], color: '#916045', gloss: .31, material: 'skin', group: head},
+      {mesh: 'penguinLeftCheek', ...penguinFace, color: '#f1eee7', gloss: .09},
+      {mesh: 'penguinRightCheek', ...penguinFace, color: '#f1eee7', gloss: .09},
+      {mesh: 'penguinBill', at: [0, 1.132, .385], size: [.074, .138, .064], rotation: [1.62, 0, 0], color: '#eb9d56', gloss: .36, material: 'skin', group: head},
+      {mesh: 'sphere', at: [0, 1.089, .432], size: [.056, .024, .086], rotation: [-.14, 0, 0], color: '#d47c45', gloss: .32, material: 'skin', group: head},
       ...[-1, 1].flatMap((side) => [
-        {mesh: 'sphere', at: [side * .151, 1.262, .298], size: [.057, .057, .033], rotation: [0, side * .36, 0], color: '#313038', gloss: .24, material: 'skin', group: eye},
-        {mesh: 'sphere', at: [side * .153, 1.262, .316], size: [.047, .049, .032], rotation: [0, side * .36, 0], color: '#423832', gloss: .72, material: 'eye', group: eye},
-        {mesh: 'sphere', at: [side * .151, 1.263, .338], size: [.026, .031, .016], color: '#17161a', gloss: .9, material: 'eye', group: eye},
-        {mesh: 'sphere', at: [side * .151 - .01, 1.276, .351], size: [.009, .010, .004], color: '#ffffff', gloss: .18, material: 'eye', group: eye}
+        {mesh: 'sphere', at: [side * .185, 1.158, .315], size: [.056, .034, .022], rotation: [0, side * .42, 0], color: '#f4a8aa', gloss: .05, material: 'feather', group: head},
+        {mesh: 'sphere', at: [side * .152, 1.268, .318], size: [.071, .073, .039], rotation: [0, side * .34, 0], color: '#2b2b33', gloss: .28, material: 'skin', group: eye},
+        {mesh: 'sphere', at: [side * .154, 1.268, .338], size: [.061, .064, .036], rotation: [0, side * .34, 0], color: '#3b302a', gloss: .78, material: 'eye', group: eye},
+        {mesh: 'sphere', at: [side * .152, 1.269, .362], size: [.035, .040, .019], color: '#111116', gloss: .95, material: 'eye', group: eye},
+        {mesh: 'sphere', at: [side * .152 - .016, 1.290, .378], size: [.018, .019, .007], color: '#ffffff', gloss: .25, material: 'eye', group: eye},
+        {mesh: 'sphere', at: [side * .152 + .014, 1.250, .376], size: [.009, .009, .005], color: '#e6f7ff', gloss: .25, material: 'eye', group: eye}
       ])
     ]
   };
@@ -175,12 +177,14 @@
       {mesh: 'sphere', at: [0, .968, .574], size: [.068, .050, .063], rotation: [.16, 0, 0], color: '#dedbd1', gloss: .08, material: 'fur', group: head},
       {mesh: 'sphere', at: [0, .98, .615], size: [.060, .041, .046], rotation: [.13, 0, 0], color: '#28282a', gloss: .67, material: 'skin', group: head},
       ...[-1, 1].flatMap((side) => [
-        {mesh: 'foxEar', at: [side * .226, 1.343, .12], size: [.133, .216, .087], rotation: [0, side * .20, -side * .22], color: '#c3c7c6', gloss: .08, material: 'fur', group: head},
-        {mesh: 'foxEar', at: [side * .231, 1.345, .163], size: [.082, .148, .047], rotation: [0, side * .20, -side * .22], color: '#9e7e7c', gloss: .10, material: 'skin', group: head},
-        {mesh: 'sphere', at: [side * .17, 1.109, .435], size: [.068, .046, .024], rotation: [0, side * .33, -side * .18], color: '#63595b', gloss: .15, material: 'skin', group: eye},
-        {mesh: 'sphere', at: [side * .169, 1.108, .454], size: [.058, .037, .022], rotation: [0, side * .33, -side * .18], color: '#705541', gloss: .75, material: 'eye', group: eye},
-        {mesh: 'sphere', at: [side * .166, 1.109, .468], size: [.033, .032, .017], color: '#211b1a', gloss: .89, material: 'eye', group: eye},
-        {mesh: 'sphere', at: [side * .166 - .009, 1.122, .482], size: [.009, .009, .004], color: '#ffffff', gloss: .15, material: 'eye', group: eye},
+        {mesh: 'foxEar', at: [side * .238, 1.375, .122], size: [.146, .232, .092], rotation: [0, side * .20, -side * .22], color: '#d8dcd8', gloss: .08, material: 'fur', group: head},
+        {mesh: 'foxEar', at: [side * .243, 1.378, .168], size: [.092, .158, .049], rotation: [0, side * .20, -side * .22], color: '#dca3a2', gloss: .10, material: 'skin', group: head},
+        {mesh: 'sphere', at: [side * .218, 1.008, .44], size: [.058, .032, .022], rotation: [0, side * .45, 0], color: '#f3b0b0', gloss: .05, material: 'fur', group: head},
+        {mesh: 'sphere', at: [side * .175, 1.124, .456], size: [.082, .062, .028], rotation: [0, side * .32, -side * .14], color: '#584e50', gloss: .18, material: 'skin', group: eye},
+        {mesh: 'sphere', at: [side * .174, 1.123, .476], size: [.071, .051, .026], rotation: [0, side * .32, -side * .14], color: '#6b4c38', gloss: .80, material: 'eye', group: eye},
+        {mesh: 'sphere', at: [side * .171, 1.124, .494], size: [.044, .043, .020], color: '#1b1616', gloss: .95, material: 'eye', group: eye},
+        {mesh: 'sphere', at: [side * .171 - .016, 1.142, .511], size: [.018, .018, .007], color: '#ffffff', gloss: .25, material: 'eye', group: eye},
+        {mesh: 'sphere', at: [side * .171 + .015, 1.108, .509], size: [.009, .009, .005], color: '#e6f7ff', gloss: .25, material: 'eye', group: eye},
         {mesh: 'sphere', at: [side * .099, .977, .572], size: [.008, .007, .005], color: '#746e67', gloss: .08, material: 'skin', group: head},
         {mesh: 'sphere', at: [side * .135, .970, .551], size: [.008, .006, .005], color: '#8a8078', gloss: .08, material: 'skin', group: head},
         {mesh: 'sphere', at: [side * .155, .962, .526], size: [.008, .006, .005], color: '#938a81', gloss: .08, material: 'skin', group: head}
