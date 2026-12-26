@@ -23,19 +23,38 @@
   const ice = window.FloeIce;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const portraitLayout = window.matchMedia('(max-width: 680px) and (orientation: portrait)');
-  const levels = [
+  const rawLevels = [
     { name: 'First Drift', trim: 22, margin: .105, tide: 0, crew: [[.48,.53],[.56,.51]], points: [[.1,.16],[.88,.12],[.97,.48],[.88,.83],[.52,.91],[.12,.79],[.04,.44]] },
     { name: 'Narrow Passage', trim: 27, margin: .12, tide: .025, crew: [[.48,.49],[.55,.51]], points: [[.1,.1],[.87,.17],[.96,.42],[.87,.76],[.66,.91],[.22,.86],[.05,.54]] },
-    { name: 'Three Together', trim: 31, margin: .135, tide: .02, crew: [[.43,.5],[.5,.53],[.57,.49]], points: [[.12,.12],[.86,.09],[.95,.37],[.89,.73],[.72,.91],[.19,.86],[.04,.54]] },
-    { name: 'Windward Edge', trim: 34, margin: .15, tide: .045, crew: [[.46,.48],[.54,.52],[.5,.59]], points: [[.16,.08],[.9,.14],[.98,.51],[.86,.89],[.5,.94],[.12,.83],[.03,.45]] },
-    { name: 'Long Blue', trim: 37, margin: .155, tide: .04, crew: [[.4,.49],[.48,.51],[.55,.53]], points: [[.06,.22],[.27,.08],[.84,.11],[.97,.38],[.89,.78],[.58,.92],[.12,.84],[.03,.53]] },
-    { name: 'Tide Turn', trim: 40, margin: .165, tide: .055, crew: [[.45,.45],[.53,.48],[.48,.56]], points: [[.09,.1],[.76,.05],[.94,.22],[.98,.61],[.77,.9],[.26,.94],[.05,.68]] },
-    { name: 'Last Light', trim: 43, margin: .17, tide: .06, crew: [[.43,.48],[.51,.51],[.57,.48],[.5,.58]], points: [[.14,.07],[.91,.17],[.97,.46],[.87,.84],[.46,.93],[.1,.79],[.03,.43]] },
-    { name: 'Open Water', trim: 46, margin: .18, tide: .065, crew: [[.42,.48],[.5,.51],[.57,.5],[.49,.59]], points: [[.08,.13],[.82,.06],[.96,.25],[.93,.72],[.72,.91],[.2,.9],[.04,.61]] }
+    { name: 'Three Together', trim: 31, margin: .13, tide: .03, crew: [[.43,.5],[.5,.53],[.57,.49]], points: [[.12,.12],[.86,.09],[.95,.37],[.89,.73],[.72,.91],[.19,.86],[.04,.54]] },
+    { name: 'Windward Edge', trim: 33, margin: .14, tide: .045, crew: [[.46,.48],[.54,.52],[.5,.59]], points: [[.16,.08],[.9,.14],[.98,.51],[.86,.89],[.5,.94],[.12,.83],[.03,.45]] },
+    { name: 'Long Blue', trim: 35, margin: .145, tide: .05, crew: [[.4,.49],[.48,.51],[.55,.53]], points: [[.06,.22],[.27,.08],[.84,.11],[.97,.38],[.89,.78],[.58,.92],[.12,.84],[.03,.53]] },
+    { name: 'Tide Turn', trim: 37, margin: .15, tide: .062, crew: [[.45,.45],[.53,.48],[.48,.56]], points: [[.09,.1],[.76,.05],[.94,.22],[.98,.61],[.77,.9],[.26,.94],[.05,.68]] },
+    { name: 'Last Light', trim: 39, margin: .155, tide: .072, crew: [[.43,.48],[.51,.51],[.57,.48],[.5,.58]], points: [[.14,.07],[.91,.17],[.97,.46],[.87,.84],[.46,.93],[.1,.79],[.03,.43]] },
+    { name: 'Open Water', trim: 41, margin: .16, tide: .08, crew: [[.42,.48],[.5,.51],[.57,.5],[.49,.59]], points: [[.08,.13],[.82,.06],[.96,.25],[.93,.72],[.72,.91],[.2,.9],[.04,.61]] },
+    { name: 'Shrinking Crest', trim: 42, margin: .162, tide: .09, crew: [[.43,.49],[.51,.52],[.58,.49]], points: [[.11,.13],[.84,.10],[.95,.36],[.88,.76],[.62,.90],[.18,.84],[.05,.52]] },
+    { name: 'Cross Current', trim: 43, margin: .165, tide: .098, crew: [[.44,.47],[.52,.51],[.48,.57]], points: [[.10,.11],[.86,.13],[.96,.44],[.86,.82],[.52,.92],[.14,.80],[.05,.46]] },
+    { name: 'Pack Ice Squeeze', trim: 44, margin: .168, tide: .106, crew: [[.43,.49],[.50,.52],[.57,.50],[.49,.58]], points: [[.12,.11],[.88,.11],[.96,.45],[.87,.84],[.50,.92],[.14,.82],[.05,.47]] },
+    { name: 'Gale Ridge', trim: 45, margin: .17, tide: .115, crew: [[.44,.48],[.51,.51],[.57,.49],[.50,.57]], points: [[.10,.12],[.86,.09],[.95,.39],[.88,.80],[.54,.91],[.15,.83],[.05,.48]] },
+    { name: 'Whitecap Drift', trim: 46, margin: .172, tide: .122, crew: [[.44,.49],[.51,.51],[.56,.50],[.49,.57]], points: [[.11,.12],[.85,.12],[.94,.46],[.85,.82],[.51,.90],[.16,.81],[.06,.48]] },
+    { name: 'Stormbreaker Floe', trim: 47, margin: .175, tide: .13, crew: [[.44,.48],[.50,.52],[.56,.49],[.50,.58]], points: [[.12,.12],[.86,.10],[.94,.44],[.86,.82],[.52,.91],[.16,.82],[.06,.46]] }
   ];
+  // Progressively shrink the floating ice surface area around the crew center as levels advance.
+  function shrinkIce(points, crew, scale) {
+    if (scale >= .999) return points;
+    const cx = crew.reduce((s, p) => s + p[0], 0) / crew.length;
+    const cy = crew.reduce((s, p) => s + p[1], 0) / crew.length;
+    return points.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale]);
+  }
+  const levels = rawLevels.map((lvl, index) => {
+    const scale = 1 - Math.min(index, rawLevels.length - 1) * .0175;
+    return { ...lvl, points: shrinkIce(lvl.points, lvl.crew, scale) };
+  });
   const castByLevel = [
     ['penguin','seal'], ['penguin','fox'], ['penguin','seal','fox'], ['penguin','bear','seal'],
-    ['penguin','fox','seal'], ['penguin','bear','seal'], ['penguin','seal','fox','penguin'], ['penguin','bear','fox','seal']
+    ['penguin','fox','seal'], ['penguin','bear','seal'], ['penguin','seal','fox','penguin'], ['penguin','bear','fox','seal'],
+    ['penguin','fox','seal'], ['bear','seal','fox'], ['penguin','bear','fox','seal'], ['seal','bear','penguin','fox'],
+    ['bear','fox','seal','penguin'], ['penguin','bear','seal','fox']
   ];
   const surfaceCrew = {
     penguin: {mass: .10, clearance: .024, name: 'penguin'},
@@ -278,7 +297,7 @@
       weightedX += x * mass;
       weightedY += y * mass;
     });
-    const tideOffset = isUnderside ? 0 : (level().tide || 0) * .28;
+    const tideOffset = (level().tide || 0) * (isUnderside ? .18 : .28);
     const com = [weightedX / totalMass + tideOffset, weightedY / totalMass];
     const leverX = com[0] - buoyancyCenter[0];
     const torque = totalMass * leverX;
@@ -471,7 +490,7 @@
     $('level-name').textContent = stage.name;
     $('chapter-tag').textContent = practice ? 'TRAINING' : bottom
       ? 'SIDE VIEW · BELOW WATERLINE'
-      : 'TOP VIEW · ' + ['CALM WATER', 'RISING TIDE', 'OPEN WATER'][Math.min(2, Math.floor(levelIndex / 3))];
+      : 'TOP VIEW · ' + ['CALM WATER', 'RISING TIDE', 'OPEN WATER', 'STORM SWELL'][Math.min(3, Math.floor(levelIndex / 4))];
     $('lesson-dots').hidden = !practice;
     [...$('lesson-dots').children].forEach((dot, index) => {
       dot.classList.toggle('complete', practice && index < trainingStep);
@@ -592,8 +611,13 @@
     const progress = motion ? cutProgress(motion, now) : 0;
     drawWaterRipples(now);
     const tiltSettling = stepTilt(now);
-    const heaveY = heaveState.offset;
-    const tilt = tiltState.angle + floeTilt(motion, progress);
+    // Living tide swell rocks the snow block more noticeably as difficulty/tide rises.
+    const activeTide = level().tide || 0;
+    const tideSwell = !reducedMotion.matches && activeTide > 0
+      ? Math.sin(now * .0016) * activeTide * .38
+      : 0;
+    const heaveY = heaveState.offset + tideSwell * 28;
+    const tilt = tiltState.angle + floeTilt(motion, progress) + tideSwell * .42;
     if (motion && motion.direction.y < 0) drawDetachedIce(motion, progress);
     ctx.save();
     ctx.translate(0, heaveY);
@@ -612,7 +636,7 @@
         cutAnimation = null;
         finishCut();
       }
-    } else if (tiltSettling) {
+    } else if (tiltSettling || (activeTide > 0 && !reducedMotion.matches && !lost && !breakup)) {
       requestDraw();
     }
   }
@@ -675,8 +699,12 @@
     const progress = motion ? cutProgress(motion, now) : 0;
     drawWaterRipples(now);
     const tiltSettling = stepTilt(now);
-    const heaveY = heaveState.offset * .75;
-    const tilt = tiltState.angle + floeTilt(motion, progress) * .54;
+    const activeTide = level().tide || 0;
+    const tideSwell = !reducedMotion.matches && activeTide > 0
+      ? Math.sin(now * .0015) * activeTide * .34
+      : 0;
+    const heaveY = heaveState.offset * .75 + tideSwell * 22;
+    const tilt = tiltState.angle + floeTilt(motion, progress) * .54 + tideSwell * .32;
     const pivot = screen(centroid(poly));
     if (motion) drawSideOffcut(motion, progress);
     ctx.save();
@@ -702,7 +730,7 @@
         cutAnimation = null;
         finishSideCut();
       }
-    } else if (tiltSettling) {
+    } else if (tiltSettling || (activeTide > 0 && !reducedMotion.matches && !lost && !breakup)) {
       requestDraw();
     }
   }
@@ -1919,7 +1947,7 @@
       `<span>Total <b>${score}</b></span>`;
     const completedTopChapter = !inChallenge() && levelIndex === levels.length - 1;
     $('dialog-copy').textContent = completedTopChapter
-      ? 'Top View complete! Next is Side View (Levels 9–11), where you carve ice from beneath the waterline.'
+      ? `Top View complete! Next is Side View (Levels ${levels.length + 1}–${campaign.length}), where you carve ice from beneath the waterline.`
       : undersideBoard
         ? 'You removed enough ice from below and kept the shelf under the crew.'
         : 'You met the trim goal and kept everyone afloat.';
@@ -2108,8 +2136,8 @@
         grid.append(tile);
       }
     };
-    addGroup('Top View · Surface (Levels 1–8)', 0, levels.length);
-    addGroup('Side View · Underside (Levels 9–11)', levels.length, campaign.length);
+    addGroup(`Top View · Surface (Levels 1–${levels.length})`, 0, levels.length);
+    addGroup(`Side View · Underside (Levels ${levels.length + 1}–${campaign.length})`, levels.length, campaign.length);
     $('levels-overlay').classList.remove('hidden');
     $('levels-close')?.focus({preventScroll: true});
   }

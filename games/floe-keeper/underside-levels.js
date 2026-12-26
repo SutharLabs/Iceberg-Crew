@@ -65,6 +65,62 @@
         {x: .568, y: .198, kind: 'bear'},
         {x: .799, y: .194, kind: 'seal'}
       ]
+    },
+    {
+      name: 'Glacier Arch',
+      instruction: 'Rising swell beneath the arch. Carve carefully from the lower wings.',
+      target: 30,
+      minimumThickness: .22,
+      maxStrokes: 5,
+      tide: .05,
+      points: [
+        [.08, .27], [.15, .20], [.28, .18], [.42, .18], [.58, .17], [.72, .18],
+        [.85, .20], [.92, .27], [.94, .40], [.90, .58], [.82, .75], [.70, .82],
+        [.60, .70], [.52, .56], [.46, .56], [.38, .71], [.28, .82], [.17, .74],
+        [.09, .57], [.06, .39]
+      ],
+      crew: [
+        {x: .26, y: .195, kind: 'penguin'},
+        {x: .50, y: .195, kind: 'seal'},
+        {x: .73, y: .195, kind: 'fox'}
+      ]
+    },
+    {
+      name: 'Riptide Keel',
+      instruction: 'Compact ice under stronger tide. Keep the bear and seal supported.',
+      target: 32,
+      minimumThickness: .24,
+      maxStrokes: 5,
+      tide: .085,
+      points: [
+        [.11, .28], [.19, .21], [.32, .185], [.48, .18], [.64, .185], [.79, .20],
+        [.89, .26], [.91, .39], [.86, .57], [.76, .74], [.63, .82], [.49, .85],
+        [.35, .80], [.23, .71], [.14, .56], [.09, .40]
+      ],
+      crew: [
+        {x: .30, y: .20, kind: 'penguin'},
+        {x: .50, y: .20, kind: 'bear'},
+        {x: .71, y: .20, kind: 'seal'}
+      ]
+    },
+    {
+      name: 'Abyssal Shelf',
+      instruction: 'Smallest keel and strongest swell. Leave a balanced bridge for all four.',
+      target: 35,
+      minimumThickness: .26,
+      maxStrokes: 5,
+      tide: .115,
+      points: [
+        [.14, .29], [.22, .21], [.35, .19], [.50, .185], [.65, .19], [.78, .21],
+        [.86, .28], [.87, .41], [.81, .59], [.70, .75], [.57, .82], [.43, .83],
+        [.30, .76], [.20, .61], [.13, .43]
+      ],
+      crew: [
+        {x: .29, y: .21, kind: 'penguin'},
+        {x: .43, y: .205, kind: 'fox'},
+        {x: .57, y: .205, kind: 'bear'},
+        {x: .72, y: .21, kind: 'seal'}
+      ]
     }
   ];
 })();
