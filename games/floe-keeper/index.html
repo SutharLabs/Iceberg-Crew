@@ -61,6 +61,8 @@
       <div class="board-toolbar">
         <span id="status" role="status"></span>
         <div class="board-actions">
+          <button class="quiet-button" id="levels-btn" type="button">Levels</button>
+          <button class="quiet-button" id="undo" type="button" hidden disabled>Undo</button>
           <button class="quiet-button" id="guide-toggle" type="button" aria-pressed="true" hidden>Hide guide</button>
           <button class="quiet-button" id="underside-mode" type="button">Try underside</button>
           <button class="quiet-button" id="reset" type="button">Restart lesson</button>
@@ -76,8 +78,18 @@
         <div class="overlay hidden" id="overlay">
           <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
             <div class="dialog-icon" id="dialog-icon">🧊</div><p class="eyebrow" id="dialog-eyebrow">CREW REPORT</p>
-            <h2 id="dialog-title"></h2><p class="dialog-copy" id="dialog-copy"></p>
+            <h2 id="dialog-title"></h2><div class="win-stars" id="dialog-stars" hidden aria-label="Stars earned"></div><p class="dialog-copy" id="dialog-copy"></p>
+            <div class="score-breakdown" id="score-breakdown" hidden></div>
             <div class="dialog-actions" id="dialog-actions"></div>
+          </section>
+        </div>
+        <div class="overlay hidden" id="levels-overlay">
+          <section class="dialog levels-dialog" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+            <div class="levels-head">
+              <div><p class="eyebrow">CAMPAIGN</p><h2 id="levels-title">Choose a level</h2></div>
+              <button class="quiet-button" id="levels-close" type="button" aria-label="Close level select">Close</button>
+            </div>
+            <div class="level-grid" id="level-grid"></div>
           </section>
         </div>
       </div>

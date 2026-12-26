@@ -73,11 +73,14 @@
   let keyboardCut = null;
   let pausedSurface = null;
   let bestScore = Number(saved.bestScore || 0);
+  let levelStars = Array.isArray(saved.levelStars) ? saved.levelStars.slice(0, campaign.length).map(v => Math.max(0, Math.min(3, Number(v) || 0))) : Array(campaign.length).fill(0);
+  let levelBestScores = Array.isArray(saved.levelBestScores) ? saved.levelBestScores.slice(0, campaign.length).map(v => Math.max(0, Number(v) || 0)) : Array(campaign.length).fill(0);
   let score = 0, cuts = 0, removed = 0, poly = [], crew = [], cast = [], originArea = 1;
   let layout = { x: 0, y: 0, w: 0, h: 0, taper: 0 }, drag = null, previous = null, lost = false, reviveUsed = false, scoreBoost = false, braceActive = false;
   let fittedBoard = {width: 0, height: 0};
   let cutAnimation = null, breakup = null, frame = 0;
-  let feedbackTimer;
+  let tiltState = { angle: 0, velocity: 0, target: 0, lastTime: 0 };
+  let feedbackTimer, resultTimer;
   let muted = (() => { try { return localStorage.getItem('floe-sound') === 'off'; } catch { return false; } })();
   const rewardedAdsEnabled = (() => {
     try { return JSON.parse($('platform-note')?.textContent || '{}')?.rewardedAds === true; }
@@ -117,7 +120,10 @@
   function save(resume = levelIndex) {
     if (inTraining() || inChallenge()) return;
     try {
-      localStorage.setItem(key, JSON.stringify({ level: resume, highestUnlocked, bestScore, completed: campaignComplete, campaignSize: campaign.length }));
+      localStorage.setItem(key, JSON.stringify({
+        level: resume, highestUnlocked, bestScore, completed: campaignComplete,
+        campaignSize: campaign.length, levelStars, levelBestScores
+      }));
       localStorage.setItem('pk:floe-keeper', JSON.stringify({ best: highestUnlocked + 1, completed: campaignComplete }));
     } catch { /* private browsing */ }
   }
@@ -218,12 +224,10 @@
     effects.setTransform(dpr, 0, 0, dpr, 0, 0);
     drag = null;
     if (portraitLayout.matches) {
-      const compact = box.height < box.width * 1.34;
-      const w = box.width * (undersideBoard ? .889 : .934);
-      const heightLimit = undersideBoard ? (compact ? .845 : .91) : .78;
-      const h = Math.min(box.height * heightLimit, w * (undersideBoard ? 1.68 : 1.43));
-      layout = {x: (box.width - w) / 2, y: (box.height - h) * (undersideBoard ? .79 : .24),
-        w, h, taper: undersideBoard ? 0 : .22, elevation: undersideBoard ? .23 : .27};
+      const w = box.width * (undersideBoard ? .84 : .86);
+      const h = Math.min(box.height * (undersideBoard ? .72 : .64), w * (undersideBoard ? 1.12 : 1.04));
+      layout = {x: (box.width - w) / 2, y: (box.height - h) * (undersideBoard ? .62 : .38),
+        w, h, taper: undersideBoard ? 0 : .14, elevation: undersideBoard ? .23 : .27};
     } else if (undersideBoard) {
       layout = {x: box.width * .053, y: box.height * .14, w: box.width * .894, h: box.height * .73, taper: 0};
     } else {
@@ -257,17 +261,115 @@
     if (Math.abs(a) < 1e-6) return [0.5, 0.5];
     return [x / (3 * a), y / (3 * a)];
   }
-  function stability(points, animals) {
-    const ice = centroid(points);
-    let totalMass = area(points), weightedX = ice[0] * totalMass, weightedY = ice[1] * totalMass;
+  function computeMassProperties(points, animals, isUnderside = false) {
+    const buoyancyCenter = centroid(points);
+    const iceMass = Math.max(0.01, area(points));
+    let totalMass = iceMass;
+    let weightedX = buoyancyCenter[0] * iceMass;
+    let weightedY = buoyancyCenter[1] * iceMass;
     animals.forEach(([x, y], index) => {
-      const {mass} = surfaceCrew[cast[index]];
+      const kind = cast[index];
+      const mass = surfaceCrew[kind]?.mass ?? .12;
       totalMass += mass;
       weightedX += x * mass;
       weightedY += y * mass;
     });
-    const loadCenter = [weightedX / totalMass + level().tide * .28, weightedY / totalMass];
-    const near = contains(points, loadCenter) ? distanceToBoundary(points, loadCenter) : 0;
+    const tideOffset = isUnderside ? 0 : (level().tide || 0) * .28;
+    const com = [weightedX / totalMass + tideOffset, weightedY / totalMass];
+    const leverX = com[0] - buoyancyCenter[0];
+    const torque = totalMass * leverX;
+    // Narrower/smaller ice has lower hydrostatic restoring stiffness, so it tips more easily.
+    const stiffness = Math.max(0.26, iceMass * (isUnderside ? 2.8 : 2.35));
+    const maxAngle = isUnderside ? .16 : .22;
+    const targetTilt = Math.max(-maxAngle, Math.min(maxAngle, torque / stiffness));
+    return { buoyancyCenter, com, iceMass, totalMass, leverX, torque, targetTilt };
+  }
+  function updateTiltTarget(impulse = 0) {
+    if (!poly.length) {
+      tiltState = { angle: 0, velocity: 0, target: 0, lastTime: 0 };
+      return;
+    }
+    const props = computeMassProperties(poly, crew, !!undersideBoard);
+    tiltState.target = props.targetTilt;
+    if (reducedMotion.matches) {
+      tiltState.angle = props.targetTilt;
+      tiltState.velocity = 0;
+    } else if (impulse) {
+      const inertia = Math.max(0.08, props.totalMass * .35);
+      tiltState.velocity = Math.max(-1.6, Math.min(1.6, tiltState.velocity + impulse / inertia));
+    }
+    if (!tiltState.lastTime) tiltState.lastTime = performance.now();
+  }
+  function stepTilt(now) {
+    if (reducedMotion.matches) {
+      tiltState.angle = tiltState.target;
+      tiltState.velocity = 0;
+      tiltState.lastTime = now;
+      return false;
+    }
+    const prevTime = tiltState.lastTime || now;
+    const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+    tiltState.lastTime = now;
+    const springK = undersideBoard ? 18 : 16;
+    const damping = undersideBoard ? 4.4 : 4.0;
+    const accel = (tiltState.target - tiltState.angle) * springK - tiltState.velocity * damping;
+    tiltState.velocity += accel * dt;
+    tiltState.angle += tiltState.velocity * dt;
+    const settling = Math.abs(tiltState.target - tiltState.angle) > 0.0005 || Math.abs(tiltState.velocity) > 0.0012;
+    if (!settling) {
+      tiltState.angle = tiltState.target;
+      tiltState.velocity = 0;
+    }
+    return settling;
+  }
+  function drawCenterOfMassMarker(tilt, isDragging = false) {
+    if (!poly.length || lost || breakup) return;
+    const props = computeMassProperties(poly, crew, !!undersideBoard);
+    const leanMag = Math.abs(props.leverX);
+    if (!isDragging && leanMag < 0.012 && Math.abs(tilt) < 0.014) return;
+    const pivot = screen(props.buoyancyCenter);
+    const comPt = screen(props.com);
+    const c = Math.cos(tilt), s = Math.sin(tilt);
+    const rotate = (pt) => ({
+      x: pivot.x + (pt.x - pivot.x) * c - (pt.y - pivot.y) * s,
+      y: pivot.y + (pt.x - pivot.x) * s + (pt.y - pivot.y) * c
+    });
+    const b = pivot;
+    const m = rotate(comPt);
+    const heavy = Math.abs(props.targetTilt) > 0.085;
+    const color = heavy ? '#ff8d7d' : Math.abs(props.targetTilt) > 0.04 ? '#ffcf72' : '#9fffe5';
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = isDragging ? .85 : .55;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(m.x, m.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Buoyancy center ring
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#072230cc';
+    ctx.fill();
+    ctx.strokeStyle = '#9fffe5';
+    ctx.stroke();
+    // Weighted center of mass diamond
+    ctx.translate(m.x, m.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#072230';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(-4, -4, 8, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  function stability(points, animals) {
+    const {com} = computeMassProperties(points, animals, false);
+    const near = contains(points, com) ? distanceToBoundary(points, com) : 0;
     const threshold = level().margin - (braceActive ? .045 : 0);
     return {safe: near >= threshold, reserve: Math.max(0, Math.min(1, (near - threshold) / .15))};
   }
@@ -287,6 +389,7 @@
     scoreBoost = withBoost === true; braceActive = false; previous = null; drag = null;
     cutAnimation = null;
     breakup = null;
+    tiltState = { angle: 0, velocity: 0, target: 0, lastTime: performance.now() };
     audio.stop();
     clearCutFeedback();
     document.body.dataset.mode = practice ? 'training' : inChallenge() ? 'challenge' : 'campaign';
@@ -316,7 +419,13 @@
     $('cuts-name').textContent = 'Cuts';
     $('board-hint').hidden = practice || bottom;
     $('board-hint').style.opacity = '1';
+    clearTimeout(resultTimer); resultTimer = null;
     $('overlay').classList.add('hidden');
+    $('levels-overlay')?.classList.add('hidden');
+    $('dialog-stars').hidden = true;
+    $('score-breakdown').hidden = true;
+    $('undo').hidden = practice;
+    $('undo').disabled = true;
     $('reset').disabled = false;
     $('reset').textContent = practice ? 'Restart lesson' : inChallenge() ? 'Restart challenge' : 'Restart level';
     canvas.setAttribute('aria-label', `${bottom ? 'Side view of the ice.' : 'Surface view of the ice.'} Draw a cut from water to water. Use the arrow keys to move, Space to start or finish a cut, and Escape to cancel.`);
@@ -324,6 +433,9 @@
     refreshGuide();
     save();
     note(practice || bottom ? stage.instruction : 'Draw a curve from water to water.');
+    updateTiltTarget(0);
+    tiltState.angle = tiltState.target;
+    tiltState.velocity = 0;
     updateHud(); fit();
     if (restoreFocus) canvas.focus({preventScroll: true});
     signalGameplayStart();
@@ -355,6 +467,8 @@
       undersideBoard ? 'GIVING WAY' : 'TIPPING';
     $('balance-label').style.color = st.safe ? (wobbly ? '#ffcf72' : '#7de7e5') : '#ff8d7d';
     const fill = $('balance-fill'); fill.style.width = 5 + st.reserve * 95 + '%'; fill.classList.toggle('wobbly', wobbly);
+    const undoBtn = $('undo');
+    if (undoBtn) undoBtn.disabled = !previous || lost || !!cutAnimation || !!breakup || adBusy;
   }
   function viewportPoint([x, y]) { return {x: layout.x + x * layout.w, y: layout.y + y * layout.h}; }
   function screen(point) { return viewportPoint(projectIce(point)); }
@@ -402,24 +516,28 @@
     const motion = cutAnimation;
     const progress = motion ? cutProgress(motion, now) : 0;
     if (motion && motion.direction.y < 0) drawDetachedIce(motion, progress);
-    const tilt = floeTilt(motion, progress);
+    const tiltSettling = stepTilt(now);
+    const tilt = tiltState.angle + floeTilt(motion, progress);
     drawFloeAndResidents(tilt, motion, progress, w, h);
     if (motion && motion.direction.y >= 0) drawDetachedIce(motion, progress);
+    drawCenterOfMassMarker(tilt, !!(drag?.points?.length > 1 || keyboardCut?.points?.length > 1));
     drawStrokeOverlay(motion);
-    if (!motion) return;
-    if (progress < 1) {
-      if (motion.pausedAt === undefined) requestDraw();
-    }
-    else {
-      cutAnimation = null;
-      finishCut();
+    if (motion) {
+      if (progress < 1) {
+        if (motion.pausedAt === undefined) requestDraw();
+      } else {
+        cutAnimation = null;
+        finishCut();
+      }
+    } else if (tiltSettling) {
+      requestDraw();
     }
   }
 
   function floeTilt(motion, progress) {
     if (!motion) return 0;
-    const wave = Math.sin(progress * Math.PI * 2.3) * Math.sin(progress * Math.PI);
-    return motion.sign * wave * (motion.wobble ? .13 : .025);
+    const wave = Math.sin(progress * Math.PI * 2.1) * Math.sin(progress * Math.PI);
+    return motion.sign * wave * (motion.wobble ? .055 : .014);
   }
 
   function drawSideIce(polygon, supports = []) {
@@ -472,7 +590,8 @@
   function drawUnderside(now, width, height) {
     const motion = cutAnimation;
     const progress = motion ? cutProgress(motion, now) : 0;
-    const tilt = floeTilt(motion, progress) * .54;
+    const tiltSettling = stepTilt(now);
+    const tilt = tiltState.angle + floeTilt(motion, progress) * .54;
     const pivot = screen(centroid(poly));
     if (motion) drawSideOffcut(motion, progress);
     ctx.save();
@@ -483,16 +602,18 @@
       ...animal, ...rotatePoint(animal, pivot, tilt)
     }));
     renderResidents(residents, width, height);
+    drawCenterOfMassMarker(tilt, !!(drag?.points?.length > 1 || keyboardCut?.points?.length > 1));
 
     drawStrokeOverlay(motion);
     if (motion) {
       if (progress < 1) {
         if (motion.pausedAt === undefined) requestDraw();
-      }
-      else {
+      } else {
         cutAnimation = null;
         finishSideCut();
       }
+    } else if (tiltSettling) {
+      requestDraw();
     }
   }
 
@@ -1155,10 +1276,101 @@
     ctx.restore();
   }
 
+  function computeCutPreview(stroke) {
+    if (!stroke || stroke.length < 2 || !poly.length) return null;
+    try {
+      if (undersideBoard) {
+        const result = undersideRules.preview(undersideBoard, stroke);
+        if (result.error) return {valid: false, label: result.error.includes('upper ledge') ? 'Too high' : result.error.includes('crew') ? 'Hits crew' : ''};
+        const pct = Math.max(1, Math.round(result.removed * 100 / originArea));
+        const savedState = undersideRules.snapshot(undersideBoard);
+        let safe = true, wobbly = false;
+        try {
+          undersideBoard.polygon = result.polygon;
+          undersideBoard.removed = undersideBoard.initialVolume - area(result.polygon);
+          const check = undersideRules.assess(undersideBoard);
+          safe = check.safe;
+          wobbly = check.reserve < .3;
+        } finally {
+          undersideRules.restore(undersideBoard, savedState);
+        }
+        const nextProps = computeMassProperties(result.polygon, crew, true);
+        const leanTag = Math.abs(nextProps.targetTilt) > .026
+          ? (nextProps.targetTilt < 0 ? ' · Leans left' : ' · Leans right')
+          : '';
+        return {
+          valid: true, safe, wobbly, piece: result.discarded,
+          label: safe ? `+${pct}% · ${wobbly ? 'Thin' : 'Steady'}${leanTag}` : `+${pct}% · Giving way!`
+        };
+      }
+      const {pieces, error} = geometry.split(poly, stroke);
+      if (error || !pieces) return null;
+      const keepIndex = pieces.findIndex(piece => crew.every(animal => contains(piece, animal)));
+      if (keepIndex < 0) return {valid: false, label: 'Splits crew'};
+      const next = pieces[keepIndex];
+      const crowded = crew.findIndex((animal, index) => distanceToBoundary(next, animal) < surfaceCrew[cast[index]].clearance);
+      if (crowded >= 0) return {valid: false, label: `Too close to ${surfaceCrew[cast[crowded]].name}`};
+      const detached = pieces[1 - keepIndex];
+      const amount = area(detached);
+      if (amount < originArea * .03 || area(next) < .08) return null;
+      const pct = Math.max(1, Math.round(amount * 100 / originArea));
+      const check = stability(next, crew);
+      const nextProps = computeMassProperties(next, crew, false);
+      const leanTag = Math.abs(nextProps.targetTilt) > .026
+        ? (nextProps.targetTilt < 0 ? ' · Leans left' : ' · Leans right')
+        : '';
+      const wobbly = check.reserve < .3;
+      return {
+        valid: true, safe: check.safe, wobbly, piece: detached,
+        label: check.safe ? `+${pct}% · ${wobbly ? 'Wobbly' : 'Steady'}${leanTag}` : `+${pct}% · Tipping!`
+      };
+    } catch { return null; }
+  }
+
+  function drawCutPreviewShape(preview) {
+    if (!preview?.piece || preview.piece.length < 3) return;
+    ctx.save();
+    trace(preview.piece);
+    ctx.closePath();
+    ctx.fillStyle = !preview.safe ? '#ff8d7d59' : preview.wobbly ? '#ffcf7247' : '#7de7e538';
+    ctx.fill();
+    ctx.strokeStyle = !preview.safe ? '#ff8d7d99' : preview.wobbly ? '#ffcf7299' : '#9fffe599';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCutPreviewPill(preview, stroke) {
+    if (!preview?.label) return;
+    ctx.save();
+    const tip = screen(stroke[stroke.length - 1]);
+    ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+    const padX = 9;
+    const tw = ctx.measureText(preview.label).width;
+    const bw = tw + padX * 2, bh = 22;
+    const x = Math.max(8, Math.min(canvas.clientWidth - bw - 8, tip.x - bw / 2));
+    const y = Math.max(8, tip.y - bh - 14);
+    ctx.fillStyle = '#071d29f2';
+    ctx.strokeStyle = !preview.valid || !preview.safe ? '#ff8d7d' : preview.wobbly ? '#ffcf72' : '#7de7e5';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.roundRect(x, y, bw, bh, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = !preview.valid || !preview.safe ? '#ffd2cb' : preview.wobbly ? '#ffe6ad' : '#e4fffb';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(preview.label, x + padX, y + bh / 2 + .5);
+    ctx.restore();
+  }
+
   function drawStrokeOverlay(motion) {
     const stroke = drag?.points || keyboardCut?.points;
-    if (stroke?.length > 1) drawCutGuide(stroke);
-    else if (guideVisible && guidePath && !lost && !motion && !stroke) drawTrainingGuide(guidePath);
+    if (stroke?.length > 1) {
+      const preview = !lost && !motion && !breakup ? computeCutPreview(stroke) : null;
+      if (preview) drawCutPreviewShape(preview);
+      drawCutGuide(stroke);
+      if (preview) drawCutPreviewPill(preview, stroke);
+    } else if (guideVisible && guidePath && !lost && !motion && !stroke) drawTrainingGuide(guidePath);
     if (!keyboardCut || document.activeElement !== canvas) return;
     const marker = screen(keyboardCut.point);
     ctx.beginPath();
@@ -1376,6 +1588,9 @@
     const center = centroid(result.discarded), retained = centroid(poly);
     const dx = center[0] - retained[0], dy = center[1] - retained[1];
     const length = Math.hypot(dx, dy) || 1;
+    // Angular impulse from removed mass × lever arm (removing mass left shifts buoyancy right → left side dips).
+    const cutImpulse = result.removed * (center[0] - retained[0]) * 3.2;
+    updateTiltTarget(cutImpulse);
     const wobble = sideSupport.reserve < .3;
     const motion = {
       polygon: result.discarded, center, direction: {x: dx / length, y: dy / length},
@@ -1434,6 +1649,9 @@
     const center = centroid(detached), mainCenter = centroid(next);
     const dx = center[0] - mainCenter[0], dy = center[1] - mainCenter[1];
     const length = Math.hypot(dx, dy) || 1;
+    // Angular impulse from removed mass × lever arm so heavier/farther offcuts rock the block more.
+    const cutImpulse = amount * (center[0] - mainCenter[0]) * 3.8;
+    updateTiltTarget(cutImpulse);
     const remaining = stability(poly, crew);
     const wobble = remaining.reserve < .3;
     const motion = {
@@ -1515,7 +1733,7 @@
     const action = button(finalLesson ? (levelIndex > 0 ? 'Resume campaign' : 'Play Level 1') : 'Next lesson', '', next);
     $('dialog-actions').replaceChildren(action);
     note(finalLesson ? 'Training complete.' : 'Lesson complete.');
-    showResult();
+    showResult(finalLesson ? 0 : 480);
   }
 
   function fail(kind) {
@@ -1549,10 +1767,22 @@
   function win() {
     lost = true;
     signalGameplayStop();
-    const gained = Math.max(100, Math.round(600 - cuts * 70 + (1 - removed / originArea) * 220)); score += gained;
+    const st = undersideBoard ? sideSupport : stability(poly, crew);
+    const steady = st.reserve >= .3;
+    const baseBonus = 600;
+    const cutPenalty = cuts * 70;
+    const precisionBonus = Math.round((1 - removed / originArea) * 220);
+    const balanceBonus = steady ? 60 : 0;
+    const gained = Math.max(100, baseBonus - cutPenalty + precisionBonus + balanceBonus);
+    score += gained;
+    const boosted = scoreBoost;
     if (scoreBoost) { score *= 2; scoreBoost = false; }
+    const targetCuts = undersideBoard ? 2 : (levelIndex < 4 ? 2 : 3);
+    const stars = cuts <= targetCuts && steady ? 3 : (cuts <= targetCuts || steady ? 2 : 1);
     if (!inChallenge()) {
       bestScore = Math.max(bestScore, score);
+      levelStars[levelIndex] = Math.max(levelStars[levelIndex] || 0, stars);
+      levelBestScores[levelIndex] = Math.max(levelBestScores[levelIndex] || 0, score);
       if (levelIndex === campaign.length - 1) campaignComplete = true;
       const nextLevel = Math.min(levelIndex + 1, campaign.length - 1);
       highestUnlocked = Math.max(highestUnlocked, nextLevel);
@@ -1561,9 +1791,25 @@
     updateHud();
     note('Goal reached.');
     $('dialog-icon').textContent = '🐧'; $('dialog-eyebrow').textContent = 'CREW REPORT'; $('dialog-title').textContent = 'Everyone afloat';
+    const starsEl = $('dialog-stars');
+    starsEl.hidden = false;
+    starsEl.replaceChildren(...[1, 2, 3].map(n => {
+      const s = document.createElement('span');
+      s.textContent = '★';
+      if (n <= stars) s.className = 'earned';
+      return s;
+    }));
+    const breakdown = $('score-breakdown');
+    breakdown.hidden = false;
+    breakdown.innerHTML =
+      `<span>Cuts <b>${cuts}</b></span>` +
+      `<span>${undersideBoard ? 'Shelf' : 'Balance'} <b>${steady ? 'Steady +60' : 'Close'}</b></span>` +
+      `<span>Precision <b>+${precisionBonus}</b></span>` +
+      (boosted ? `<span>Boost <b>2×</b></span>` : '') +
+      `<span>Total <b>${score}</b></span>`;
     $('dialog-copy').textContent = undersideBoard
-      ? `You removed enough ice from below and kept the shelf under the crew. This run earned ${score} points.`
-      : `You met the trim goal and kept everyone afloat. This run earned ${score} points.`;
+      ? `You removed enough ice from below and kept the shelf under the crew.`
+      : `You met the trim goal and kept everyone afloat.`;
     signalHappyTime();
     const actions = $('dialog-actions'); actions.replaceChildren();
     if (adsSupported()) actions.append(button('▶  Watch ad · double score, then retry', 'ad-option', requestScoreBoost));
@@ -1581,12 +1827,21 @@
         beginLevel();
       }));
     }
-    showResult();
+    showResult(520);
   }
 
-  function showResult() {
-    $('overlay').classList.remove('hidden');
-    $('dialog-actions').lastElementChild?.focus({preventScroll: true});
+  function showResult(delayMs = 0) {
+    clearTimeout(resultTimer);
+    const open = () => {
+      resultTimer = null;
+      $('overlay').classList.remove('hidden');
+      $('dialog-actions').lastElementChild?.focus({preventScroll: true});
+    };
+    if (delayMs > 0 && !reducedMotion.matches) {
+      resultTimer = setTimeout(open, delayMs);
+    } else {
+      open();
+    }
   }
   function button(text, cls, action) { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.addEventListener('click', action); return b; }
   function adsSupported() {
@@ -1665,6 +1920,92 @@
       showResult();
     });
   }
+  function undoLastCut() {
+    if (!previous || lost || breakup || adBusy) return;
+    if (cutAnimation) {
+      cutAnimation = null;
+      audio.stop();
+    }
+    poly = previous.poly;
+    removed = previous.removed;
+    cuts = previous.cuts;
+    score = previous.score;
+    if (undersideBoard && previous.underside) {
+      undersideRules.restore(undersideBoard, previous.underside);
+      poly = undersideBoard.polygon;
+      sideSupport = undersideRules.assess(undersideBoard);
+    }
+    previous = null;
+    updateTiltTarget(0);
+    refreshGuide();
+    updateHud();
+    note('Last cut undone.');
+    requestDraw();
+  }
+  $('undo')?.addEventListener('click', undoLastCut);
+  function openLevelsModal() {
+    if (adBusy) return;
+    const grid = $('level-grid');
+    grid.replaceChildren();
+    const addGroup = (title, start, end) => {
+      const label = document.createElement('p');
+      label.className = 'levels-group-label';
+      label.textContent = title;
+      grid.append(label);
+      for (let i = start; i < end; i++) {
+        const unlocked = i <= highestUnlocked;
+        const stars = levelStars[i] || 0;
+        const best = levelBestScores[i] || 0;
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'level-tile' + (!unlocked ? ' locked' : '') + (!inTraining() && !inChallenge() && i === levelIndex ? ' current' : '');
+        tile.disabled = !unlocked;
+        const num = document.createElement('span');
+        num.className = 'tile-num';
+        num.textContent = unlocked ? `LEVEL ${String(i + 1).padStart(2, '0')}` : `LOCKED ${String(i + 1).padStart(2, '0')}`;
+        const name = document.createElement('span');
+        name.className = 'tile-name';
+        name.textContent = campaign[i].name;
+        const meta = document.createElement('span');
+        meta.className = 'tile-meta';
+        meta.textContent = stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? '☆☆☆' : '🔒';
+        if (best > 0) {
+          const b = document.createElement('span');
+          b.className = 'tile-best';
+          b.textContent = String(best);
+          meta.append(b);
+        }
+        tile.append(num, name, meta);
+        if (unlocked) {
+          tile.addEventListener('click', () => {
+            pausedSurface = null;
+            challengeIndex = null;
+            trainingDone = true;
+            trainingStep = null;
+            levelIndex = i;
+            saveTraining();
+            beginLevel();
+          });
+        }
+        grid.append(tile);
+      }
+    };
+    addGroup('Surface · Levels 1–8', 0, levels.length);
+    addGroup('Underside · Levels 9–11', levels.length, campaign.length);
+    $('levels-overlay').classList.remove('hidden');
+    $('levels-close')?.focus({preventScroll: true});
+  }
+  $('levels-btn')?.addEventListener('click', openLevelsModal);
+  $('levels-close')?.addEventListener('click', () => $('levels-overlay').classList.add('hidden'));
+  $('levels-overlay')?.addEventListener('click', (event) => {
+    if (event.target === $('levels-overlay')) $('levels-overlay').classList.add('hidden');
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('levels-overlay')?.classList.contains('hidden')) {
+      $('levels-overlay').classList.add('hidden');
+      $('levels-btn')?.focus({preventScroll: true});
+    }
+  });
   $('reset').addEventListener('click', () => { if (!adBusy) beginLevel(); });
   function savePausedSurface() {
     return !underneath() && !lost && !cutAnimation && !breakup
@@ -1677,6 +2018,9 @@
     ({poly, removed, cuts, score, previous, reviveUsed, scoreBoost, braceActive, guideVisible} = surface);
     $('board-hint').style.opacity = surface.hintOpacity;
     refreshGuide();
+    updateTiltTarget(0);
+    tiltState.angle = tiltState.target;
+    tiltState.velocity = 0;
     updateHud();
     note(surface.status);
     draw();
