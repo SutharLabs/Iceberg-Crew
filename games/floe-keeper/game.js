@@ -80,6 +80,8 @@
   let fittedBoard = {width: 0, height: 0};
   let cutAnimation = null, breakup = null, frame = 0;
   let tiltState = { angle: 0, velocity: 0, target: 0, lastTime: 0 };
+  let heaveState = { offset: 0, velocity: 0, target: 0, lastTime: 0 };
+  let waterRipples = [];
   let feedbackTimer, resultTimer;
   let muted = (() => { try { return localStorage.getItem('floe-sound') === 'off'; } catch { return false; } })();
   const rewardedAdsEnabled = (() => {
@@ -305,6 +307,9 @@
       tiltState.angle = tiltState.target;
       tiltState.velocity = 0;
       tiltState.lastTime = now;
+      heaveState.offset = heaveState.target;
+      heaveState.velocity = 0;
+      heaveState.lastTime = now;
       return false;
     }
     const prevTime = tiltState.lastTime || now;
@@ -315,12 +320,73 @@
     const accel = (tiltState.target - tiltState.angle) * springK - tiltState.velocity * damping;
     tiltState.velocity += accel * dt;
     tiltState.angle += tiltState.velocity * dt;
-    const settling = Math.abs(tiltState.target - tiltState.angle) > 0.0005 || Math.abs(tiltState.velocity) > 0.0012;
-    if (!settling) {
+    const tiltSettling = Math.abs(tiltState.target - tiltState.angle) > 0.0005 || Math.abs(tiltState.velocity) > 0.0012;
+    if (!tiltSettling) {
       tiltState.angle = tiltState.target;
       tiltState.velocity = 0;
     }
-    return settling;
+    // Archimedes vertical buoyancy heave: cutting mass buoys the remaining snow block upward.
+    const heaveAccel = (heaveState.target - heaveState.offset) * 14 - heaveState.velocity * 3.4;
+    heaveState.velocity += heaveAccel * dt;
+    heaveState.offset += heaveState.velocity * dt;
+    const heaveSettling = Math.abs(heaveState.target - heaveState.offset) > 0.05 || Math.abs(heaveState.velocity) > 0.1;
+    if (!heaveSettling) {
+      heaveState.offset = heaveState.target;
+      heaveState.velocity = 0;
+    }
+    const ripplesAlive = waterRipples.length > 0;
+    return tiltSettling || heaveSettling || ripplesAlive;
+  }
+  function spawnWaterRipple(normPoint, radiusScale = 1, strength = 1) {
+    if (reducedMotion.matches) return;
+    waterRipples.push({
+      x: normPoint[0], y: normPoint[1],
+      start: performance.now(),
+      duration: 1100 + radiusScale * 550,
+      radiusScale,
+      strength
+    });
+    if (waterRipples.length > 18) waterRipples.shift();
+  }
+  function drawWaterRipples(now) {
+    if (!waterRipples.length) return;
+    const kept = [];
+    ctx.save();
+    for (const r of waterRipples) {
+      const t = (now - r.start) / r.duration;
+      if (t >= 1) continue;
+      kept.push(r);
+      const p = screen([r.x, r.y]);
+      const ease = 1 - (1 - t) ** 2.4;
+      const rx = layout.w * (.06 + .22 * ease) * r.radiusScale;
+      const ry = rx * (undersideBoard ? .20 : layout.taper ? .46 : .62);
+      const alpha = (1 - t) ** 1.6 * .55 * r.strength;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(196, 246, 255, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = Math.max(.7, (1 - t) * 2.4);
+      ctx.stroke();
+      if (t > .12) {
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, rx * .72, ry * .72, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(116, 224, 244, ${(alpha * .52).toFixed(3)})`;
+        ctx.lineWidth = Math.max(.5, (1 - t) * 1.4);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    waterRipples = kept;
+  }
+  function updateHeave(removedRatio = 0, impulseScale = 0) {
+    const floatLift = -Math.min(11, removedRatio * 18);
+    heaveState.target = floatLift;
+    if (reducedMotion.matches) {
+      heaveState.offset = floatLift;
+      heaveState.velocity = 0;
+    } else if (impulseScale) {
+      heaveState.velocity = Math.max(-75, Math.min(75, heaveState.velocity - impulseScale * 85));
+    }
+    if (!heaveState.lastTime) heaveState.lastTime = performance.now();
   }
   function drawCenterOfMassMarker(tilt, isDragging = false) {
     if (!poly.length || lost || breakup) return;
@@ -390,6 +456,8 @@
     cutAnimation = null;
     breakup = null;
     tiltState = { angle: 0, velocity: 0, target: 0, lastTime: performance.now() };
+    heaveState = { offset: 0, velocity: 0, target: 0, lastTime: performance.now() };
+    waterRipples = [];
     audio.stop();
     clearCutFeedback();
     document.body.dataset.mode = practice ? 'training' : inChallenge() ? 'challenge' : 'campaign';
@@ -515,12 +583,20 @@
     }
     const motion = cutAnimation;
     const progress = motion ? cutProgress(motion, now) : 0;
-    if (motion && motion.direction.y < 0) drawDetachedIce(motion, progress);
+    drawWaterRipples(now);
     const tiltSettling = stepTilt(now);
+    const heaveY = heaveState.offset;
     const tilt = tiltState.angle + floeTilt(motion, progress);
+    if (motion && motion.direction.y < 0) drawDetachedIce(motion, progress);
+    ctx.save();
+    ctx.translate(0, heaveY);
     drawFloeAndResidents(tilt, motion, progress, w, h);
+    ctx.restore();
     if (motion && motion.direction.y >= 0) drawDetachedIce(motion, progress);
+    ctx.save();
+    ctx.translate(0, heaveY);
     drawCenterOfMassMarker(tilt, !!(drag?.points?.length > 1 || keyboardCut?.points?.length > 1));
+    ctx.restore();
     drawStrokeOverlay(motion);
     if (motion) {
       if (progress < 1) {
@@ -590,19 +666,26 @@
   function drawUnderside(now, width, height) {
     const motion = cutAnimation;
     const progress = motion ? cutProgress(motion, now) : 0;
+    drawWaterRipples(now);
     const tiltSettling = stepTilt(now);
+    const heaveY = heaveState.offset * .75;
     const tilt = tiltState.angle + floeTilt(motion, progress) * .54;
     const pivot = screen(centroid(poly));
     if (motion) drawSideOffcut(motion, progress);
     ctx.save();
+    ctx.translate(0, heaveY);
     rotateSurface(pivot, tilt);
     drawSideIce(poly, sideSupport.bridge ? [...sideSupport.supports, sideSupport.bridge] : sideSupport.supports);
     ctx.restore();
-    const residents = undersideResidents(motion, progress, tilt).map(animal => ({
-      ...animal, ...rotatePoint(animal, pivot, tilt)
-    }));
+    const residents = undersideResidents(motion, progress, tilt).map(animal => {
+      const r = rotatePoint(animal, pivot, tilt);
+      return { ...animal, x: r.x, y: r.y + heaveY };
+    });
     renderResidents(residents, width, height);
+    ctx.save();
+    ctx.translate(0, heaveY);
     drawCenterOfMassMarker(tilt, !!(drag?.points?.length > 1 || keyboardCut?.points?.length > 1));
+    ctx.restore();
 
     drawStrokeOverlay(motion);
     if (motion) {
@@ -1115,11 +1198,22 @@
       paintBelowWaterline(surface, w, h);
       return;
     }
-    const light = surface.createRadialGradient(w * .43, h * .4, 0, w * .52, h * .55, Math.max(w, h) * .59);
-    light.addColorStop(0, '#1d5c72');
-    light.addColorStop(.57, '#153c52');
-    light.addColorStop(1, '#0a2436');
+    const light = surface.createRadialGradient(w * .43, h * .36, 0, w * .52, h * .55, Math.max(w, h) * .64);
+    light.addColorStop(0, '#226980');
+    light.addColorStop(.48, '#17485f');
+    light.addColorStop(.82, '#0e2f44');
+    light.addColorStop(1, '#081d2c');
     surface.fillStyle = light;
+    surface.fillRect(0, 0, w, h);
+    // Soft ambient caustic glow radiating beneath the floating snow block for grounded 3D depth.
+    const pool = surface.createRadialGradient(
+      layout.x + layout.w * .5, layout.y + layout.h * .52, layout.w * .08,
+      layout.x + layout.w * .5, layout.y + layout.h * .54, Math.max(layout.w, layout.h) * .72
+    );
+    pool.addColorStop(0, 'rgba(98, 212, 232, .18)');
+    pool.addColorStop(.45, 'rgba(42, 138, 168, .10)');
+    pool.addColorStop(1, 'rgba(12, 42, 62, 0)');
+    surface.fillStyle = pool;
     surface.fillRect(0, 0, w, h);
     const horizon = layout.taper ? .058 : 0;
     if (horizon) {
@@ -1243,16 +1337,19 @@
   function drawDetachedIce(motion, progress) {
     playOffcutCues(motion, progress);
     if (progress >= 1) return;
-    const drift = 1 - (1 - progress) ** 2;
+    // Exponential water drag deceleration + subtle buoyant bobbing as the cut snow block drifts away.
+    const drift = 1 - (1 - progress) ** 2.35;
+    const bob = Math.sin(progress * Math.PI * 3.0) * (1 - progress) * Math.min(7, layout.h * .02);
     const center = screen(motion.center);
-    const offsetX = motion.direction.x * layout.w * .17 * drift;
-    const offsetY = motion.direction.y * layout.h * .21 * drift;
+    const offsetX = motion.direction.x * layout.w * .19 * drift;
+    const offsetY = motion.direction.y * layout.h * .22 * drift + bob;
+    const roll = motion.direction.x * drift * .11 + Math.sin(progress * Math.PI * 2.2) * (1 - progress) * .025;
     ctx.save();
     ctx.translate(center.x + offsetX, center.y + offsetY);
-    ctx.rotate(motion.direction.x * drift * .09);
-    ctx.scale(1 - progress * .07, 1 - progress * .12);
+    ctx.rotate(roll);
+    ctx.scale(1 - progress * .06, 1 - progress * .11);
     ctx.translate(-center.x, -center.y);
-    ctx.globalAlpha = Math.min(1, (1 - progress) * 2.7);
+    ctx.globalAlpha = Math.min(1, (1 - progress) * 2.6);
     drawIceFloe(motion.polygon);
     ctx.restore();
   }
@@ -1591,6 +1688,9 @@
     // Angular impulse from removed mass × lever arm (removing mass left shifts buoyancy right → left side dips).
     const cutImpulse = result.removed * (center[0] - retained[0]) * 3.2;
     updateTiltTarget(cutImpulse);
+    updateHeave(removed / originArea, result.removed / originArea);
+    spawnWaterRipple(center, .7 + result.removed / originArea * 1.4, .85);
+    spawnWaterRipple([center[0], .18], .5 + result.removed / originArea * .9, .55);
     const wobble = sideSupport.reserve < .3;
     const motion = {
       polygon: result.discarded, center, direction: {x: dx / length, y: dy / length},
@@ -1652,6 +1752,9 @@
     // Angular impulse from removed mass × lever arm so heavier/farther offcuts rock the block more.
     const cutImpulse = amount * (center[0] - mainCenter[0]) * 3.8;
     updateTiltTarget(cutImpulse);
+    updateHeave(removed / originArea, amount / originArea);
+    spawnWaterRipple(center, .8 + amount / originArea * 1.8, 1);
+    spawnWaterRipple(mainCenter, .6 + amount / originArea * 1.0, .65);
     const remaining = stability(poly, crew);
     const wobble = remaining.reserve < .3;
     const motion = {
@@ -1937,6 +2040,8 @@
     }
     previous = null;
     updateTiltTarget(0);
+    updateHeave(removed / originArea, 0);
+    waterRipples = [];
     refreshGuide();
     updateHud();
     note('Last cut undone.');

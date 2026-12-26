@@ -70,23 +70,32 @@
     const broad = noise(u * 4 + warp * .8 + .2, v * 4 + .7, 11);
     const medium = noise(u * 19 + warp, v * 13, 12);
     const fine = noise(u * 76, v * 69, 13);
+    const crystal = noise(u * 142 + warp * .3, v * 134, 17);
+    const crystalDx = noise((u + .0045) * 142 + warp * .3, v * 134, 17) - crystal;
+    const crystalDy = noise(u * 142 + warp * .3, (v + .0045) * 134, 17) - crystal;
+    const grainLight = -(crystalDx + crystalDy) * 1.45;
     const tooth = hash(x, y, 16);
     const reflected = noise(u * 12 + v * 7, v * 28 + warp * 2, 14);
-    const frostCloud = broad * .65 + medium * .23 + fine * .12 + .19 * (1 - v);
-    const frost = smooth(.44, .72, frostCloud);
+    const frostCloud = broad * .64 + medium * .24 + fine * .12 + .18 * (1 - v);
+    const frost = smooth(.42, .70, frostCloud);
     const veinWidth = mineralVeins(u * 8 + warp * .38, v * 7 + reflected * .22);
     const vein = (1 - smooth(.008, .095, veinWidth)) * (.26 + .74 * medium);
     const reflection = smooth(.49, .88, reflected) * 20;
-    const sand = (tooth - .5) * (6 + 26 * frost);
-    const sparkle = smooth(.968, 1, tooth) * 52 * frost;
-    const microSlope = (noise(u * 28 + .15, v * 26, 15) - medium) * 24;
-    const detail = (fine - .5) * 16 + (medium - .5) * 18 + microSlope + reflection + sand + sparkle;
+    // Physically grounded granular snow relief: micro-shadows + directional crystal facets + sun glints.
+    const granularBump = (grainLight * 22 + (crystal - .5) * 18 + (tooth - .5) * 18) * (.35 + .65 * frost);
+    const grainCrevice = smooth(.62, .92, .5 - crystal) * frost;
+    const sparkle = smooth(.962, 1, tooth) * 68 * frost;
+    const microSlope = (noise(u * 28 + .15, v * 26, 15) - medium) * 26;
+    const detail = (fine - .5) * 16 + (medium - .5) * 18 + microSlope + reflection + granularBump + sparkle;
     const waterPocket = smooth(.36, .74, medium) * (1 - frost);
-    const scattering = (waterPocket * 20 + vein * 34) * (1 - frost);
+    const scattering = (waterPocket * 22 + vein * 36) * (1 - frost);
     const light = 1.04 - v * .26 - u * .15;
-    data[offset] = mix(72 - scattering, 240, frost) * light + detail;
-    data[offset + 1] = mix(164 - scattering * .72, 251, frost) * (.86 + .14 * light) + detail * .66;
-    data[offset + 2] = mix(202 - scattering * .42, 255, frost) * (.85 + .15 * light) + detail * .48;
+    const snowR = 240 - grainCrevice * 24;
+    const snowG = 250 - grainCrevice * 12;
+    const snowB = 255 - grainCrevice * 4;
+    data[offset] = mix(72 - scattering, snowR, frost) * light + detail;
+    data[offset + 1] = mix(164 - scattering * .72, snowG, frost) * (.86 + .14 * light) + detail * .72;
+    data[offset + 2] = mix(202 - scattering * .42, snowB, frost) * (.85 + .15 * light) + detail * .56;
   }
 
   function paintSection(data, offset, u, v, x, y) {
@@ -204,23 +213,32 @@
   }
 
   function drawWaterline(context, points, dx, depth) {
+    // Extra subtle oblique cast shadow gives the snow block real 3D height off the ocean floor/water.
+    context.save();
+    trace(context, points, true, dx * 1.45, depth * 1.18);
+    context.fillStyle = 'rgba(2, 16, 28, .34)';
+    context.fill();
+    context.restore();
     context.save();
     trace(context, points, true, dx, depth);
-    context.shadowBlur = 26;
-    context.shadowOffsetY = 9;
+    context.shadowBlur = 28;
+    context.shadowOffsetY = 10;
     context.shadowColor = 'rgba(1, 12, 22, .88)';
     context.fillStyle = '#113a4e';
     context.fill();
     context.shadowBlur = 0;
     context.shadowOffsetY = 0;
-    context.lineWidth = 14;
-    context.strokeStyle = 'rgba(42, 168, 206, .11)';
+    context.lineWidth = 18;
+    context.strokeStyle = 'rgba(42, 168, 206, .09)';
     context.stroke();
-    context.lineWidth = 6.5;
-    context.strokeStyle = 'rgba(92, 206, 232, .22)';
+    context.lineWidth = 8.5;
+    context.strokeStyle = 'rgba(96, 212, 236, .20)';
     context.stroke();
-    context.lineWidth = 1.6;
-    context.strokeStyle = 'rgba(182, 238, 248, .50)';
+    context.lineWidth = 2.6;
+    context.strokeStyle = 'rgba(196, 244, 252, .42)';
+    context.stroke();
+    context.lineWidth = 1.4;
+    context.strokeStyle = 'rgba(232, 252, 255, .64)';
     context.stroke();
     context.restore();
   }
