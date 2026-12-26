@@ -123,4 +123,68 @@
       ]
     }
   ];
+  // Procedurally add 9 more progressively tighter, stormier Side View levels (15 total -> campaign Levels 36–50).
+  const extraSideNames = [
+    'Cold Current', 'Shatter Arch', 'Driftwood Notch', 'Frostbite Shelf',
+    'Polar Trench', 'Sunken Spire', 'Deep Fjord', 'Twilight Keel', 'Crown of Ice'
+  ];
+  const extraSideCasts = [
+    ['penguin', 'seal', 'fox'],
+    ['penguin', 'bear', 'seal'],
+    ['fox', 'bear', 'seal'],
+    ['penguin', 'fox', 'bear', 'seal'],
+    ['seal', 'penguin', 'bear', 'fox'],
+    ['penguin', 'bear', 'fox', 'seal'],
+    ['fox', 'seal', 'bear', 'penguin'],
+    ['penguin', 'fox', 'bear', 'seal'],
+    ['penguin', 'seal', 'fox', 'bear']
+  ];
+  extraSideNames.forEach((name, i) => {
+    const t = i / (extraSideNames.length - 1);
+    const left = .09 + t * .06;
+    const right = .91 - t * .06;
+    const width = right - left;
+    const topY = .182 + t * .012;
+    const depth = .84 - t * .06;
+    const lobes = 1 + (i % 3);
+    const points = [];
+    // Flat-ish top shelf across the waterline (left -> right)
+    for (let k = 0; k <= 6; k++) {
+      const u = k / 6;
+      const x = left + width * u;
+      const shoulder = k === 0 || k === 6 ? .055 : k === 1 || k === 5 ? .012 : 0;
+      const ripple = Math.sin(u * Math.PI * 2 + i) * .006;
+      points.push([Number(x.toFixed(3)), Number((topY + shoulder + ripple).toFixed(3))]);
+    }
+    // Right rounded wall down into sculpted bottom keel (right -> left)
+    points.push([Number((right + .018).toFixed(3)), Number((topY + .15).toFixed(3))]);
+    points.push([Number((right - .01).toFixed(3)), Number((topY + .30).toFixed(3))]);
+    for (let k = 10; k >= 0; k--) {
+      const u = k / 10;
+      const x = left + width * u;
+      const arch = Math.sin(u * Math.PI);
+      const lobe = Math.cos(u * Math.PI * lobes * 2 + i * .7) * (.04 + (i % 2) * .025);
+      const y = Math.min(.88, Math.max(.46, topY + .28 + (depth - topY - .26) * (.45 + .55 * arch) + lobe * arch));
+      points.push([Number(x.toFixed(3)), Number(y.toFixed(3))]);
+    }
+    points.push([Number((left + .01).toFixed(3)), Number((topY + .30).toFixed(3))]);
+    points.push([Number((left - .018).toFixed(3)), Number((topY + .15).toFixed(3))]);
+    const cast = extraSideCasts[i];
+    const crew = cast.map((kind, ci) => {
+      const u = (ci + .85) / (cast.length + .7);
+      return { x: Number((left + width * (.14 + .72 * u)).toFixed(3)), y: Number((topY + .015).toFixed(3)), kind };
+    });
+    window.FloeUndersideLevels.push({
+      name,
+      instruction: i === extraSideNames.length - 1
+        ? 'Final iceberg! Carve smoothly beneath all four friends and celebrate.'
+        : 'Compact keel under stronger swell. Keep the shelf solid beneath the crew.',
+      target: Math.min(42, 34 + i),
+      minimumThickness: Number((.21 + t * .045).toFixed(3)),
+      maxStrokes: 5,
+      tide: Number((.118 + t * .047).toFixed(3)),
+      points,
+      crew
+    });
+  });
 })();

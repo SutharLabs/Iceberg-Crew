@@ -278,3 +278,52 @@ body { -webkit-user-select: none; user-select: none; }
 @media (max-width: 680px) {
   .level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.rest-note {
+  margin: -4px auto 14px;
+  padding: 8px 12px;
+  max-width: 340px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1b4b5c99, #23435888);
+  border: 1px solid #9fffe538;
+  color: #d6f7f4;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.dialog.grand-victory {
+  border-color: #ffcf7288;
+  background: linear-gradient(155deg, #1f5368, #143347 55%, #1e3b4e);
+  box-shadow: 0 24px 70px #041019b0, 0 0 42px #7de7e533, 0 0 24px #ffcf7226;
+  animation: victoryPop .55s cubic-bezier(.22, 1.28, .36, 1) both;
+}
+.dialog.grand-victory .dialog-icon {
+  font-size: 44px;
+  animation: crownFloat 2.4s ease-in-out infinite;
+}
+.dialog.grand-victory #dialog-eyebrow {
+  color: #ffda84;
+}
+.dialog.grand-victory h2 {
+  background: linear-gradient(90deg, #fff6dc, #9fffe5, #ffdf8e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.win-stars .earned {
+  display: inline-block;
+  animation: starPop .42s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+.win-stars .earned:nth-child(2) { animation-delay: .1s; }
+.win-stars .earned:nth-child(3) { animation-delay: .2s; }
+@keyframes victoryPop {
+  from { opacity: 0; transform: scale(.86) translateY(14px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes crownFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.06); }
+}
+@keyframes starPop {
+  0% { opacity: 0; transform: scale(.35) rotate(-25deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
