@@ -1,0 +1,10 @@
+# Generated release archives
+release/
+
+# Local handoff / submission archives
+/*.zip
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,24 @@
+{
+  "title": "Iceberg Crew",
+  "genre": "Puzzle",
+  "description": "Carve away pieces of floating ice. Reach the trim goal and keep your animal crew together on stable ice.",
+  "controls": "Start in water, trace a freehand curve through the ice, and release in water. In underside levels, draw the cut through the lower part of the ice from the side view.",
+  "training": [
+    {"name": "First Slice", "goal": "Make a guided cut and keep the crew steady."},
+    {"name": "Keep It Steady", "goal": "Use at least two cuts and check the balance after each."},
+    {"name": "Make It Tip", "goal": "Follow the gold guide to see how the ice breaks apart."}
+  ],
+  "levels": [
+    {"level": 1, "name": "First Drift", "trimGoalPercent": 22, "animals": 2, "mechanics": ["freehand cut", "balance"]},
+    {"level": 2, "name": "Narrow Passage", "trimGoalPercent": 27, "animals": 2, "mechanics": ["tide lean"]},
+    {"level": 3, "name": "Three Together", "trimGoalPercent": 31, "animals": 3, "mechanics": ["larger family", "tighter balance"]},
+    {"level": 4, "name": "Windward Edge", "trimGoalPercent": 34, "animals": 3, "mechanics": ["tide lean", "narrow margins"]},
+    {"level": 5, "name": "Long Blue", "trimGoalPercent": 37, "animals": 3, "mechanics": ["long floe", "tighter balance"]},
+    {"level": 6, "name": "Tide Turn", "trimGoalPercent": 40, "animals": 3, "mechanics": ["stronger tide"]},
+    {"level": 7, "name": "Last Light", "trimGoalPercent": 43, "animals": 4, "mechanics": ["four animals", "narrow margins"]},
+    {"level": 8, "name": "Open Water", "trimGoalPercent": 46, "animals": 4, "mechanics": ["strongest tide", "tightest balance"]},
+    {"level": 9, "name": "First Shavings", "trimGoalPercent": 19, "animals": 2, "mechanics": ["guided underside cut", "support thickness"]},
+    {"level": 10, "name": "Thin Crossing", "trimGoalPercent": 22, "animals": 3, "mechanics": ["underside cuts", "thin ice beneath the seal"]},
+    {"level": 11, "name": "Blue Ice Basin", "trimGoalPercent": 28, "animals": 4, "mechanics": ["underside cuts", "uneven ice thickness"]}
+  ]
+}

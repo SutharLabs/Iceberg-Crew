@@ -1,0 +1,12 @@
+{
+  "gameName": "Iceberg Crew",
+  "shortDescription": "Carve the ice. Keep the crew afloat.",
+  "instructions": "Draw a freehand curve from water to water to cut the ice. In the underside levels, carve away pieces from the side view and leave enough ice under each animal. Take the training lessons or choose Try underside to jump into the three underside challenges.",
+  "genre": "Puzzle",
+  "developer": "SutharWorks",
+  "publisher": "SutharWorks",
+  "primaryLanguage": "English",
+  "controls": "Mouse drag or touch drag. Keyboard uses arrow keys to move and Space to start or finish a cut.",
+  "platforms": ["HTML5", "Android"],
+  "status": "Basic Launch submission candidate"
+}
