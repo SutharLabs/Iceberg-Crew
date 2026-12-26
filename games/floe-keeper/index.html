@@ -61,10 +61,13 @@
       <div class="board-toolbar">
         <span id="status" role="status"></span>
         <div class="board-actions">
+          <div class="view-switch" role="group" aria-label="Camera view">
+            <button type="button" id="view-top" aria-pressed="true">Top View</button>
+            <button type="button" id="view-side" aria-pressed="false">Side View</button>
+          </div>
           <button class="quiet-button" id="levels-btn" type="button">Levels</button>
           <button class="quiet-button" id="undo" type="button" hidden disabled>Undo</button>
           <button class="quiet-button" id="guide-toggle" type="button" aria-pressed="true" hidden>Hide guide</button>
-          <button class="quiet-button" id="underside-mode" type="button">Try underside</button>
           <button class="quiet-button" id="reset" type="button">Restart lesson</button>
         </div>
       </div>

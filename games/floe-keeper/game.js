@@ -69,6 +69,8 @@
   if (expandedCampaign) levelIndex = Math.max(levelIndex, levels.length);
   let highestUnlocked = Math.max(levelIndex, campaignIndex(saved.highestUnlocked), saved.completed && !expandedCampaign ? campaign.length - 1 : 0);
   let campaignComplete = Boolean(saved.completed && !expandedCampaign);
+  let lastTopLevel = Math.min(levels.length - 1, levelIndex);
+  let lastSideLevel = levelIndex >= levels.length ? levelIndex : levels.length;
   let challengeIndex = null, undersideBoard = null, sideSupport = null;
   let keyboardCut = null;
   let pausedSurface = null;
@@ -460,23 +462,28 @@
     waterRipples = [];
     audio.stop();
     clearCutFeedback();
-    document.body.dataset.mode = practice ? 'training' : inChallenge() ? 'challenge' : 'campaign';
+    document.body.dataset.mode = practice ? 'training' : 'campaign';
     document.body.dataset.surface = bottom ? 'underside' : 'surface';
-    $('level-label').textContent = practice ? 'LESSON' : inChallenge() ? 'CHALLENGE' : 'LEVEL';
-    $('level').textContent = practice ? `${trainingStep + 1} / ${training.length}` :
-      inChallenge() ? `${challengeIndex + 1} / ${undersideLevels.length}` : String(levelIndex + 1).padStart(2, '0');
+    $('level-label').textContent = practice ? 'LESSON' : 'LEVEL';
+    $('level').textContent = practice
+      ? `${trainingStep + 1} / ${training.length}`
+      : `${String(levelIndex + 1).padStart(2, '0')} / ${campaign.length}`;
     $('level-name').textContent = stage.name;
-    $('chapter-tag').textContent = bottom ? 'BELOW THE WATERLINE' : practice ? 'TRAINING' :
-      ['CALM WATER', 'RISING TIDE', 'OPEN WATER'][Math.min(2, Math.floor(levelIndex / 3))];
+    $('chapter-tag').textContent = practice ? 'TRAINING' : bottom
+      ? 'SIDE VIEW · BELOW WATERLINE'
+      : 'TOP VIEW · ' + ['CALM WATER', 'RISING TIDE', 'OPEN WATER'][Math.min(2, Math.floor(levelIndex / 3))];
     $('lesson-dots').hidden = !practice;
     [...$('lesson-dots').children].forEach((dot, index) => {
       dot.classList.toggle('complete', practice && index < trainingStep);
       dot.classList.toggle('current', practice && index === trainingStep);
     });
     $('training-mode').textContent = practice ? (trainingDone ? 'Back to levels' : 'Skip training') : 'Training';
-    $('training-mode').hidden = inChallenge();
-    $('underside-mode').hidden = bottom && !inChallenge();
-    $('underside-mode').textContent = inChallenge() ? (trainingStep !== null ? 'Back to training' : 'Back to levels') : 'Try underside';
+    $('training-mode').hidden = false;
+    const viewTop = $('view-top'), viewSide = $('view-side');
+    if (viewTop && viewSide) {
+      viewTop.setAttribute('aria-pressed', String(!bottom));
+      viewSide.setAttribute('aria-pressed', String(bottom));
+    }
     $('goal-label').textContent = bottom ? 'TRIM BELOW' : stage.requiresBreakup ? 'PRACTICE GOAL' : 'ICE TO TRIM';
     $('goal').textContent = stage.requiresBreakup ? 'Tip the ice' : (bottom ? stage.target : stage.trim) + '%';
     $('mission').textContent = bottom ? 'Keep a thick shelf under the crew.' :
@@ -1910,26 +1917,29 @@
       `<span>Precision <b>+${precisionBonus}</b></span>` +
       (boosted ? `<span>Boost <b>2×</b></span>` : '') +
       `<span>Total <b>${score}</b></span>`;
-    $('dialog-copy').textContent = undersideBoard
-      ? `You removed enough ice from below and kept the shelf under the crew.`
-      : `You met the trim goal and kept everyone afloat.`;
+    const completedTopChapter = !inChallenge() && levelIndex === levels.length - 1;
+    $('dialog-copy').textContent = completedTopChapter
+      ? 'Top View complete! Next is Side View (Levels 9–11), where you carve ice from beneath the waterline.'
+      : undersideBoard
+        ? 'You removed enough ice from below and kept the shelf under the crew.'
+        : 'You met the trim goal and kept everyone afloat.';
+    if (completedTopChapter) {
+      $('dialog-eyebrow').textContent = 'SIDE VIEW UNLOCKED';
+      $('dialog-title').textContent = 'Below the waterline';
+    }
     signalHappyTime();
     const actions = $('dialog-actions'); actions.replaceChildren();
     if (adsSupported()) actions.append(button('▶  Watch ad · double score, then retry', 'ad-option', requestScoreBoost));
-    actions.append(button(inChallenge() ? 'Retry challenge' : 'Retry level', 'secondary', beginLevel));
-    if (inChallenge()) {
-      actions.append(challengeIndex < undersideLevels.length - 1
-        ? button('Next underside', '', () => { challengeIndex++; beginLevel(); })
-        : button('Back to game', '', toggleUndersideChallenge));
-    } else {
-      const label = levelIndex === levels.length - 1 ? 'Try the underside' :
-        levelIndex < campaign.length - 1 ? 'Next level' : 'Play from Level 1';
-      actions.append(button(label, '', () => {
-        levelIndex = (levelIndex + 1) % campaign.length;
-        save();
-        beginLevel();
-      }));
-    }
+    actions.append(button('Retry level', 'secondary', beginLevel));
+    const label = levelIndex === levels.length - 1 ? 'Play Side View' :
+      levelIndex < campaign.length - 1 ? 'Next level' : 'Play from Level 1';
+    actions.append(button(label, '', () => {
+      levelIndex = (levelIndex + 1) % campaign.length;
+      if (levelIndex < levels.length) lastTopLevel = levelIndex;
+      else lastSideLevel = levelIndex;
+      save();
+      beginLevel();
+    }));
     showResult(520);
   }
 
@@ -2058,7 +2068,8 @@
       label.textContent = title;
       grid.append(label);
       for (let i = start; i < end; i++) {
-        const unlocked = i <= highestUnlocked;
+        // Level 9 starts the Side View chapter and is always accessible to match the View Switcher.
+        const unlocked = i <= highestUnlocked || i === levels.length;
         const stars = levelStars[i] || 0;
         const best = levelBestScores[i] || 0;
         const tile = document.createElement('button');
@@ -2087,6 +2098,8 @@
             challengeIndex = null;
             trainingDone = true;
             trainingStep = null;
+            if (i < levels.length) lastTopLevel = i;
+            else lastSideLevel = i;
             levelIndex = i;
             saveTraining();
             beginLevel();
@@ -2095,8 +2108,8 @@
         grid.append(tile);
       }
     };
-    addGroup('Surface · Levels 1–8', 0, levels.length);
-    addGroup('Underside · Levels 9–11', levels.length, campaign.length);
+    addGroup('Top View · Surface (Levels 1–8)', 0, levels.length);
+    addGroup('Side View · Underside (Levels 9–11)', levels.length, campaign.length);
     $('levels-overlay').classList.remove('hidden');
     $('levels-close')?.focus({preventScroll: true});
   }
@@ -2130,21 +2143,31 @@
     note(surface.status);
     draw();
   }
-  function toggleUndersideChallenge() {
+  function switchCameraView(targetSide) {
     if (adBusy) return;
-    if (!inChallenge()) {
-      pausedSurface = savePausedSurface();
-      challengeIndex = 0;
+    const currentlySide = underneath();
+    if (!inTraining() && currentlySide === targetSide) return;
+    challengeIndex = null;
+    if (targetSide) {
+      if (!currentlySide && !inTraining()) pausedSurface = savePausedSurface();
+      trainingDone = true;
+      trainingStep = null;
+      saveTraining();
+      levelIndex = Math.max(levels.length, Math.min(campaign.length - 1, lastSideLevel));
       beginLevel();
       return;
     }
     const surface = pausedSurface;
     pausedSurface = null;
-    challengeIndex = null;
+    trainingDone = true;
+    trainingStep = null;
+    saveTraining();
+    levelIndex = Math.max(0, Math.min(levels.length - 1, lastTopLevel));
     beginLevel();
     restorePausedSurface(surface);
   }
-  $('underside-mode').addEventListener('click', toggleUndersideChallenge);
+  $('view-top')?.addEventListener('click', () => switchCameraView(false));
+  $('view-side')?.addEventListener('click', () => switchCameraView(true));
   $('training-mode').addEventListener('click', () => {
     if (adBusy) return;
     if (inTraining()) {
