@@ -156,17 +156,49 @@
     platformMuted = settings?.muteAudio === true;
     updateSoundButton();
   }
+  let lastGameplaySignalAt = 0;
+  let pendingGameplayTimer = null;
+  function flushGameplaySignal(shouldStart) {
+    if (!sdkReady) return;
+    if (shouldStart && !lost && !gameplayActive) {
+      try {
+        window.CrazyGames.SDK.game.gameplayStart();
+        gameplayActive = true;
+        lastGameplaySignalAt = Date.now();
+      } catch { /* SDK can be unavailable in preview. */ }
+    } else if (!shouldStart && gameplayActive) {
+      gameplayActive = false;
+      try {
+        window.CrazyGames.SDK.game.gameplayStop();
+        lastGameplaySignalAt = Date.now();
+      } catch { /* SDK can be unavailable in preview. */ }
+    }
+  }
+  function scheduleGameplaySignal(shouldStart) {
+    if (!sdkReady) return;
+    clearTimeout(pendingGameplayTimer);
+    pendingGameplayTimer = null;
+    const elapsed = Date.now() - lastGameplaySignalAt;
+    if (elapsed >= 1050 || lastGameplaySignalAt === 0) {
+      flushGameplaySignal(shouldStart);
+    } else {
+      pendingGameplayTimer = setTimeout(() => {
+        pendingGameplayTimer = null;
+        flushGameplaySignal(shouldStart);
+      }, 1050 - elapsed);
+    }
+  }
   function signalGameplayStart() {
     if (!sdkReady || lost || gameplayActive) return;
-    try {
-      window.CrazyGames.SDK.game.gameplayStart();
-      gameplayActive = true;
-    } catch { /* SDK can be unavailable in preview. */ }
+    scheduleGameplaySignal(true);
   }
   function signalGameplayStop() {
-    if (!gameplayActive) return;
-    gameplayActive = false;
-    try { window.CrazyGames.SDK.game.gameplayStop(); } catch { /* SDK can be unavailable in preview. */ }
+    if (!gameplayActive && !pendingGameplayTimer) return;
+    scheduleGameplaySignal(false);
+  }
+  function signalHappyTime() {
+    if (!sdkReady) return;
+    try { window.CrazyGames.SDK.game.happytime?.(); } catch { /* Optional SDK cue. */ }
   }
 
   function fit() {
@@ -1529,8 +1561,10 @@
     updateHud();
     note('Goal reached.');
     $('dialog-icon').textContent = '🐧'; $('dialog-eyebrow').textContent = 'CREW REPORT'; $('dialog-title').textContent = 'Everyone afloat';
-    $('dialog-copy').textContent = undersideBoard ? 'You removed enough ice from below and kept the shelf under the crew.' :
-      `You met the trim goal and kept everyone afloat. This run earned ${score} points.`;
+    $('dialog-copy').textContent = undersideBoard
+      ? `You removed enough ice from below and kept the shelf under the crew. This run earned ${score} points.`
+      : `You met the trim goal and kept everyone afloat. This run earned ${score} points.`;
+    signalHappyTime();
     const actions = $('dialog-actions'); actions.replaceChildren();
     if (adsSupported()) actions.append(button('▶  Watch ad · double score, then retry', 'ad-option', requestScoreBoost));
     actions.append(button(inChallenge() ? 'Retry challenge' : 'Retry level', 'secondary', beginLevel));
@@ -1632,21 +1666,13 @@
     });
   }
   $('reset').addEventListener('click', () => { if (!adBusy) beginLevel(); });
-  function toggleUndersideChallenge() {
-    if (adBusy) return;
-    if (!inChallenge()) {
-      pausedSurface = !lost && !cutAnimation && !breakup
-        ? {poly, removed, cuts, score, previous, reviveUsed, scoreBoost, braceActive, guideVisible,
-          status: $('status').textContent, hintOpacity: $('board-hint').style.opacity}
-        : null;
-      challengeIndex = 0;
-      beginLevel();
-      return;
-    }
-    const surface = pausedSurface;
-    pausedSurface = null;
-    challengeIndex = null;
-    beginLevel();
+  function savePausedSurface() {
+    return !underneath() && !lost && !cutAnimation && !breakup
+      ? {poly, removed, cuts, score, previous, reviveUsed, scoreBoost, braceActive, guideVisible,
+        status: $('status').textContent, hintOpacity: $('board-hint').style.opacity}
+      : null;
+  }
+  function restorePausedSurface(surface) {
     if (!surface) return;
     ({poly, removed, cuts, score, previous, reviveUsed, scoreBoost, braceActive, guideVisible} = surface);
     $('board-hint').style.opacity = surface.hintOpacity;
@@ -1655,11 +1681,30 @@
     note(surface.status);
     draw();
   }
+  function toggleUndersideChallenge() {
+    if (adBusy) return;
+    if (!inChallenge()) {
+      pausedSurface = savePausedSurface();
+      challengeIndex = 0;
+      beginLevel();
+      return;
+    }
+    const surface = pausedSurface;
+    pausedSurface = null;
+    challengeIndex = null;
+    beginLevel();
+    restorePausedSurface(surface);
+  }
   $('underside-mode').addEventListener('click', toggleUndersideChallenge);
   $('training-mode').addEventListener('click', () => {
     if (adBusy) return;
-    if (inTraining()) startCampaign();
-    else {
+    if (inTraining()) {
+      const surface = pausedSurface;
+      pausedSurface = null;
+      startCampaign();
+      restorePausedSurface(surface);
+    } else {
+      pausedSurface = savePausedSurface();
       trainingStep = 0;
       beginLevel();
     }

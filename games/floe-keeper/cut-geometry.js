@@ -3,8 +3,8 @@
 
   const EPSILON = 1e-8;
   const SAMPLE_DISTANCE = .0008;
-  const SNAP_DISTANCE = .015;
-  const EDGE_INSTRUCTION = 'Start near the edge of the ice and draw all the way to another edge.';
+  const SNAP_DISTANCE = .028;
+  const EDGE_INSTRUCTION = 'Start in water, draw across the ice, and release in water.';
 
   const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
   const from = (a, b) => [b[0] - a[0], b[1] - a[1]];
