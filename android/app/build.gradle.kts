@@ -10,8 +10,23 @@ android {
         applicationId = "com.sutharlabs.icebergcrew"
         minSdk = 23
         targetSdk = 33
-        versionCode = 1
+        val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = ciRun + 100
         versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            val ks = file("debug.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
     }
 
     buildTypes {
