@@ -2195,12 +2195,7 @@
           ? 'You removed enough ice from below and kept the shelf under the crew.'
           : 'You met the trim goal and kept everyone afloat.';
       }
-      if ((levelIndex + 1) % 10 === 0) {
-        restNote.textContent = `☕ Nice milestone (${levelIndex + 1} / ${campaign.length})! Take a short break to rest your eyes and stretch before diving into the next set.`;
-        restNote.hidden = false;
-      } else {
-        restNote.hidden = true;
-      }
+      restNote.hidden = true;
       spawnCelebration(false);
     }
     signalHappyTime();
