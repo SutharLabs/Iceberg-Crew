@@ -196,7 +196,7 @@ Levels.Campaign = {
 		tide = 0,
 		maxCuts = 4,
 		minimumThickness = 0.18,
-		instruction = "Shave a shallow curve from the underside keel, leaving a thick shelf.",
+		instruction = "Trim a shallow piece off the lower edge. Keep both animals on steady ice.",
 		points = {
 			{ 0.058, 0.267 }, { 0.104, 0.211 }, { 0.187, 0.182 }, { 0.302, 0.170 }, { 0.412, 0.180 },
 			{ 0.523, 0.164 }, { 0.653, 0.171 }, { 0.774, 0.179 }, { 0.896, 0.189 }, { 0.944, 0.233 },
@@ -219,7 +219,7 @@ Levels.Campaign = {
 		tide = 0,
 		maxCuts = 5,
 		minimumThickness = 0.20,
-		instruction = "Trim each lobe separately. Leave ice beneath the seal.",
+		instruction = "Trim one lobe with a diagonal cut. Leave room around the seal.",
 		points = {
 			{ 0.058, 0.250 }, { 0.109, 0.189 }, { 0.213, 0.173 }, { 0.329, 0.184 }, { 0.455, 0.178 },
 			{ 0.577, 0.174 }, { 0.699, 0.182 }, { 0.833, 0.169 }, { 0.943, 0.214 }, { 0.982, 0.307 },
@@ -243,7 +243,7 @@ Levels.Campaign = {
 		tide = 0,
 		maxCuts = 5,
 		minimumThickness = 0.25,
-		instruction = "Trim the deep pockets. Keep a thick shelf beneath the crew.",
+		instruction = "Trim a deep pocket. Leave enough ice around all four animals.",
 		points = {
 			{ 0.044, 0.280 }, { 0.100, 0.207 }, { 0.208, 0.185 }, { 0.330, 0.178 }, { 0.442, 0.197 },
 			{ 0.566, 0.176 }, { 0.700, 0.170 }, { 0.831, 0.176 }, { 0.951, 0.212 }, { 0.969, 0.304 },

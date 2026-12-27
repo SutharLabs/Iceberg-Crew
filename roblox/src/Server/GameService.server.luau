@@ -35,7 +35,7 @@ local requestCut = ensureRemote("RequestCut")
 local requestAction = ensureRemote("RequestAction")
 local stateUpdated = ensureRemote("StateUpdated")
 
-local progressStore = nil
+local progressStore: GlobalDataStore? = nil
 pcall(function()
 	progressStore = DataStoreService:GetDataStore("IcebergCrewProgress_v1")
 end)
@@ -44,6 +44,7 @@ type PlayerState = {
 	mode: "training" | "campaign",
 	levelIndex: number,
 	highestUnlocked: number,
+	canSaveProgress: boolean,
 	bestScore: number,
 	levelStars: { number },
 	levelBestScores: { number },
@@ -232,14 +233,16 @@ local function loadProgress(player: Player)
 		levelStars = table.create(#Levels.Campaign, 0),
 		levelBestScores = table.create(#Levels.Campaign, 0),
 	}
-	if not progressStore then
-		return defaultData
+	local store = progressStore
+	if not store then
+		return defaultData, false
 	end
 	local ok, data = pcall(function()
-		return progressStore:GetAsync("u_" .. player.UserId)
+		return store:GetAsync("u_" .. player.UserId)
 	end)
 	if ok and type(data) == "table" then
-		defaultData.highestUnlocked = math.clamp(tonumber(data.highestUnlocked) or 1, 1, #Levels.Campaign)
+		local savedUnlock = tonumber(data.highestUnlocked) or 1
+		defaultData.highestUnlocked = math.clamp(math.floor(savedUnlock == savedUnlock and savedUnlock or 1), 1, #Levels.Campaign)
 		defaultData.bestScore = math.max(0, tonumber(data.bestScore) or 0)
 		if type(data.levelStars) == "table" then
 			for i = 1, #Levels.Campaign do
@@ -252,21 +255,30 @@ local function loadProgress(player: Player)
 			end
 		end
 	end
-	return defaultData
+	return defaultData, ok
 end
 
 local function saveProgress(player: Player, st: PlayerState)
-	if not progressStore then
+	local store = progressStore
+	-- A failed read must not replace an existing cloud save with the session defaults.
+	if not store or not st.canSaveProgress then
 		return
 	end
 	pcall(function()
-		progressStore:SetAsync("u_" .. player.UserId, {
+		store:SetAsync("u_" .. player.UserId, {
 			highestUnlocked = st.highestUnlocked,
 			bestScore = st.bestScore,
 			levelStars = st.levelStars,
 			levelBestScores = st.levelBestScores,
 		})
 	end)
+end
+
+local function nextCampaignLevel(st: PlayerState): number?
+	if st.mode == "campaign" and st.won and st.levelIndex < st.highestUnlocked and st.levelIndex < #Levels.Campaign then
+		return st.levelIndex + 1
+	end
+	return nil
 end
 
 local function pushState(player: Player, st: PlayerState, impulse: number?)
@@ -288,6 +300,7 @@ local function pushState(player: Player, st: PlayerState, impulse: number?)
 		levelStars = st.levelStars,
 		levelBestScores = st.levelBestScores,
 		canUndo = st.previous ~= nil and not st.lost and not st.won,
+		canAdvance = nextCampaignLevel(st) ~= nil,
 		lost = st.lost,
 		won = st.won,
 		status = st.status,
@@ -321,11 +334,15 @@ end
 
 local function onPlayerAdded(player: Player)
 	ensureEnvironment()
-	local saved = loadProgress(player)
+	local saved, canSaveProgress = loadProgress(player)
+	if player.Parent ~= Players or playerStates[player] then
+		return
+	end
 	local st: PlayerState = {
 		mode = "campaign",
 		levelIndex = 1,
 		highestUnlocked = saved.highestUnlocked,
+		canSaveProgress = canSaveProgress,
 		bestScore = saved.bestScore,
 		levelStars = saved.levelStars,
 		levelBestScores = saved.levelBestScores,
@@ -340,7 +357,18 @@ local function onPlayerAdded(player: Player)
 		status = "",
 	}
 	playerStates[player] = st
-	beginLevel(player, st, "campaign", 1)
+	beginLevel(player, st, "campaign", saved.highestUnlocked)
+end
+
+local function cutPoint(value: any): CutGeometry.Vec2?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local x, y = value[1], value[2]
+	if type(x) ~= "number" or type(y) ~= "number" or not (math.abs(x) < math.huge and math.abs(y) < math.huge) then
+		return nil
+	end
+	return { x, y }
 end
 
 requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
@@ -348,11 +376,10 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	if not st or st.lost or st.won then
 		return
 	end
-	if type(pA) ~= "table" or type(pB) ~= "table" then
+	local a, b = cutPoint(pA), cutPoint(pB)
+	if not a or not b then
 		return
 	end
-	local a: CutGeometry.Vec2 = { tonumber(pA[1]) or 0, tonumber(pA[2]) or 0 }
-	local b: CutGeometry.Vec2 = { tonumber(pB[1]) or 0, tonumber(pB[2]) or 0 }
 	local lvl = getLevel(st)
 
 	local pieces, err = CutGeometry.splitLine(st.poly, a, b)
@@ -386,7 +413,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	local detached = pieces[3 - keepIndex]
 	for _, animal in ipairs(lvl.crew) do
 		local spec = Levels.Species[animal.kind] or Levels.Species.penguin
-		if CutGeometry.distanceToBoundary(nextPoly, { animal.x, animal.y }) < spec.clearance then
+		if CutGeometry.distanceToSegment(a, b, { animal.x, animal.y }) < spec.clearance then
 			st.status = "Give the " .. spec.name .. " more room around the cut."
 			pushState(player, st, 0)
 			return
@@ -435,7 +462,8 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 			st.highestUnlocked = math.max(st.highestUnlocked, math.min(st.levelIndex + 1, #Levels.Campaign))
 			saveProgress(player, st)
 		end
-		st.status = string.format("Everyone afloat! %d★ · %d pts", stars, st.score)
+		local summary = st.mode == "campaign" and st.levelIndex == #Levels.Campaign and "Campaign complete!" or "Everyone afloat!"
+		st.status = string.format("%s %d★ · %d pts", summary, stars, st.score)
 	elseif st.cuts >= lvl.maxCuts then
 		st.lost = true
 		st.status = "Out of cuts. Try taking larger pieces from opposite edges."
@@ -452,11 +480,15 @@ requestAction.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 	if not st then
 		return
 	end
-	if action == "restart" then
+	if action == "sync" then
+		pushState(player, st)
+	elseif action == "restart" then
 		beginLevel(player, st, st.mode, st.levelIndex)
 	elseif action == "next" then
-		local nextIdx = (st.levelIndex % #Levels.Campaign) + 1
-		beginLevel(player, st, "campaign", nextIdx)
+		local nextIdx = nextCampaignLevel(st)
+		if nextIdx then
+			beginLevel(player, st, "campaign", nextIdx)
+		end
 	elseif action == "select" and type(arg) == "number" then
 		local idx = math.clamp(math.floor(arg), 1, #Levels.Campaign)
 		if idx <= st.highestUnlocked then

@@ -7,6 +7,7 @@
   const warningReserve = .3;
   const bridgeThicknessRatio = .70;
   const naturalBridgeFloor = .65;
+  const supportRadius = {penguin: .022, fox: .027, seal: .033, bear: .037};
 
   const copy = (polygon) => polygon.map(([x, y]) => [x, y]);
   const range = (polygon) => polygon.reduce(([left, right], [x]) => [Math.min(left, x), Math.max(right, x)], [Infinity, -Infinity]);
@@ -46,7 +47,18 @@
 
       // Permit a seat exactly on the surface while testing containment just inside the ice.
       const anchor = [animal.x, clamp(animal.y + .003, column.top + .004, column.bottom - epsilon)];
-      return {anchor, initialTop: column.top, initialThickness: column.bottom - column.top};
+      const radius = supportRadius[animal.kind] ?? .025;
+      // Sample the loaded shelf on either side of the animal, using the original ledge as the datum.
+      const footing = [-radius, -radius / 2, radius / 2, radius].flatMap((offset) => {
+        const x = animal.x + offset;
+        const ledge = verticalIntervals(polygon, x).find(({top, bottom}) =>
+          Math.abs(top - column.top) < .04 && bottom > top + epsilon);
+        if (!ledge) return [];
+        const thickness = ledge.bottom - ledge.top;
+        const minimum = Math.min(stage.minimumThickness * .88, thickness * .82);
+        return [{x, top: ledge.top, thickness, minimum}];
+      });
+      return {anchor, initialTop: column.top, initialThickness: column.bottom - column.top, footing};
     });
     return {
       polygon,
@@ -162,22 +174,29 @@
     const minimum = board.stage.minimumThickness;
     let reason = null;
     let reserve = 1;
-    let weakest = Infinity;
     let weakX = null;
-    const supports = board.supports.map(({anchor: [x, anchorY], initialTop, initialThickness}) => {
+    const supports = board.supports.map(({anchor: [x, anchorY], initialTop, initialThickness, footing}) => {
       const column = verticalIntervals(board.polygon, x).find(({top, bottom}) =>
         anchorY >= top - epsilon && anchorY <= bottom + epsilon);
       const y = column?.top ?? initialTop;
       const bottomY = column?.bottom ?? y;
       const thickness = bottomY - y;
       const baseline = Math.max(.16, initialThickness - minimum);
-      const budget = clamp((thickness - minimum) / baseline, 0, 1);
+      let budget = (thickness - minimum) / baseline;
+      let weakAt = x;
       if (!column) reason = 'split';
-      else if (thickness < minimum - epsilon && reason !== 'split') reason = 'support';
-      if (thickness < weakest) {
-        weakest = thickness;
-        weakX = x;
+      for (const station of footing) {
+        const ledge = verticalIntervals(board.polygon, station.x).find(({top, bottom}) =>
+          top <= station.top + epsilon && bottom > station.top + epsilon);
+        const depth = ledge ? ledge.bottom - station.top : 0;
+        const footingReserve = (depth - station.minimum) / Math.max(.12, station.thickness - station.minimum);
+        if (footingReserve < budget) {
+          budget = footingReserve;
+          weakAt = station.x;
+        }
       }
+      if (budget < -epsilon && reason !== 'split') reason = 'support';
+      if (budget < reserve) weakX = weakAt;
       reserve = Math.min(reserve, budget);
       return {x, y, bottomY, danger: budget < warningReserve};
     });
@@ -191,7 +210,7 @@
       }
       reserve = Math.min(reserve, span.reserve);
     }
-    return {safe: reason === null, reserve, reason, supports, bridge, weakX};
+    return {safe: reason === null, reserve: Math.max(0, reserve), reason, supports, bridge, weakX};
   }
 
   function snapshot(board) {

@@ -13,7 +13,8 @@ local function cross(a: Vec2, b: Vec2): number
 end
 
 local function dist(a: Vec2, b: Vec2): number
-	return math.hypot(b[1] - a[1], b[2] - a[2])
+	local dx, dy = b[1] - a[1], b[2] - a[2]
+	return math.sqrt(dx * dx + dy * dy)
 end
 
 function CutGeometry.signedArea(poly: { Vec2 }): number
@@ -49,22 +50,21 @@ function CutGeometry.centroid(poly: { Vec2 }): Vec2
 	return { cx / (3 * twiceA), cy / (3 * twiceA) }
 end
 
+function CutGeometry.distanceToSegment(a: Vec2, b: Vec2, pt: Vec2): number
+	local dx, dy = b[1] - a[1], b[2] - a[2]
+	local lenSq = dx * dx + dy * dy
+	if lenSq <= EPS * EPS then
+		return dist(a, pt)
+	end
+	local t = math.clamp(((pt[1] - a[1]) * dx + (pt[2] - a[2]) * dy) / lenSq, 0, 1)
+	return dist(pt, { a[1] + dx * t, a[2] + dy * t })
+end
+
 function CutGeometry.distanceToBoundary(poly: { Vec2 }, pt: Vec2): number
 	local best = math.huge
 	local n = #poly
 	for i = 1, n do
-		local a = poly[i]
-		local b = poly[(i % n) + 1]
-		local dx, dy = b[1] - a[1], b[2] - a[2]
-		local lenSq = dx * dx + dy * dy
-		if lenSq > EPS * EPS then
-			local t = math.clamp(((pt[1] - a[1]) * dx + (pt[2] - a[2]) * dy) / lenSq, 0, 1)
-			local px, py = a[1] + dx * t, a[2] + dy * t
-			local d = math.hypot(pt[1] - px, pt[2] - py)
-			if d < best then
-				best = d
-			end
-		end
+		best = math.min(best, CutGeometry.distanceToSegment(poly[i], poly[(i % n) + 1], pt))
 	end
 	return best
 end
@@ -102,6 +102,9 @@ end
 
 -- Splits a simple polygon along a straight line segment (a -> b) that crosses two edges.
 function CutGeometry.splitLine(poly: { Vec2 }, a: Vec2, b: Vec2): ({ { Vec2 } }?, string?)
+	if CutGeometry.contains(poly, a) or CutGeometry.contains(poly, b) then
+		return nil, "Start in water, draw across the ice, and release in water."
+	end
 	local hits: { { idx: number, t: number, pt: Vec2 } } = {}
 	local n = #poly
 	for i = 1, n do
@@ -125,6 +128,9 @@ function CutGeometry.splitLine(poly: { Vec2 }, a: Vec2, b: Vec2): ({ { Vec2 } }?
 
 	if #hits < 2 then
 		return nil, "Start in water, draw across the ice, and release in water."
+	end
+	if #hits > 2 then
+		return nil, "Draw one continuous cut through the ice."
 	end
 	table.sort(hits, function(x, y)
 		return x.t < y.t

@@ -29,7 +29,18 @@ jobs:
             iceberg-crew-logo.png floe-crew-icon.png missions.json; do
             cp "games/floe-keeper/$f" "android/app/src/main/assets/game/$f"
           done
-          sed -i 's|<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>||g' android/app/src/main/assets/game/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          entry = Path("android/app/src/main/assets/game/index.html")
+          html = entry.read_text(encoding="utf-8")
+          sdk_tag = r'''<script\b[^>]*\s+src\s*=\s*(["'])https://sdk\.crazygames\.com/crazygames-sdk-v3\.js\1[^>]*>\s*</script\s*>'''
+          offline = re.sub(sdk_tag, "", html, flags=re.IGNORECASE)
+          if "https://sdk.crazygames.com/crazygames-sdk-v3.js" in offline.lower():
+              raise SystemExit("The Android entry page still references the CrazyGames SDK.")
+          entry.write_text(offline, encoding="utf-8")
+          PY
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi
           cp games/floe-keeper/floe-crew-icon.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 

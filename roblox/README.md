@@ -1,30 +1,33 @@
 # Iceberg Crew — Roblox Support (Rojo / Luau)
 
-Roblox does **not** run HTML5/WebGL directly, so this folder provides a clean **Rojo-compatible Luau port** of **Iceberg Crew** sharing the same level layouts, species weights, cut geometry, and center-of-mass tilt physics as the browser/CrazyGames build.
+This folder contains the standalone 11-level Luau edition of **Iceberg Crew**. The game uses straight water-to-water mouse or touch drags, stylized 3D animals, and an ice balance model based on species weights and the center of mass.
 
 ## Directory Layout
 
 | Path | Purpose |
 | --- | --- |
 | `default.project.json` | Rojo v7 project manifest (`IcebergCrew`). |
-| `src/Shared/Levels.luau` | All 3 training lessons, 8 surface levels, 3 underside levels, and species mass/clearance constants. |
-| `src/Shared/CutGeometry.luau` | Pure Luau polygon area, centroid, point-in-polygon, distance-to-edge, polygon split, and weighted Center of Mass / tilt physics. |
-| `src/Server/GameService.server.luau` | Server-authoritative board builder, stylized 3D iceberg + cute polar animal crew, cut validation, undo, scoring, star ratings, and safe DataStore progress persistence. |
-| `src/Client/GameClient.client.luau` | Mouse/touch freehand drag cutting across the ice plane, live cut preview feedback, level select UI, undo/restart/next controls, and smooth spring-damper tilt + buoyancy heave. |
+| `src/Shared/Levels.luau` | Eight surface campaign boards, three boards adapted from underside levels, training definitions, and species masses and clearances. |
+| `src/Shared/CutGeometry.luau` | Polygon measurements, straight cuts across the board, and center-of-mass stability and tilt. |
+| `src/Server/GameService.server.luau` | Board construction, cut validation, undo, scoring, stars, and Roblox DataStore progression. |
+| `src/Client/GameClient.client.luau` | Mouse and touch input, Undo, Restart and Next controls, and local tilt and buoyancy animation. |
 
 ## Build with Rojo
 
 Install [Rojo](https://rojo.space/) (v7+), then from `roblox/`:
 
 ```powershell
-# Build a standalone Roblox place file
+# Build a binary Roblox place file
+rojo build -o IcebergCrew.rbxl
+
+# Optional XML place file for inspection
 rojo build -o IcebergCrew.rbxlx
 
 # Or live-sync directly into an open Roblox Studio place
 rojo serve
 ```
 
-Open `IcebergCrew.rbxlx` in **Roblox Studio** and press **Play** (F5).
+Open either place file in **Roblox Studio** and press **Play** (F5) for a single-player test. The campaign starts at Level 1 for a fresh player, advances when the current board is cleared, and ends at Level 11. On a subsequent join, the game resumes at the player's furthest unlocked level when the Roblox save is available.
 
 ## Manual Setup (Without Rojo)
 
@@ -36,9 +39,11 @@ Open `IcebergCrew.rbxlx` in **Roblox Studio** and press **Play** (F5).
    - `GameService` (`src/Server/GameService.server.luau`)
 4. Under **StarterPlayer > StarterPlayerScripts**, add a LocalScript:
    - `GameClient` (`src/Client/GameClient.client.luau`)
-5. Press **Play** to test. To enable persistent saves across sessions, publish the place and turn on **Game Settings > Security > Enable Studio Access to API Services**.
+5. Press **Play** to test locally. For a persistence test, use a separate published test experience and enable **Experience Settings > Security > Enable Studio Access to API Services** there. Roblox Studio disables DataStore access by default. The game remains playable for the current session when a cloud save is unavailable.
 
-## Current Scope vs. Web Build
+## Roblox and web scope
 
-- **Included:** All 3 training lessons and 11 campaign level definitions, freehand drag cutting, exact polygon splitting, species weight & Center of Mass torque/tilt physics, Archimedes vertical buoyancy heave, live cut preview (`%` + lean direction), 1–3 star rating, one-step `Undo`, `Restart`, `Levels` selector, and server-side DataStore progress saving.
-- **Next polish items for Studio:** Custom Blender/MeshPart imports for the 4 animals, ParticleEmitter water splashes on breakup/offcuts, uploaded SoundService audio assets, and Roblox GamePass/DevProduct monetization if desired.
+- Roblox uses 11 campaign boards, one board plane, a simplified balance simulation, and server-side unlock, star and best-score saves. The table includes three practice layouts for future use. The current HUD opens the campaign.
+- Boards share the same scene coordinates for all players. This port is intended for single-player Studio testing.
+- The web edition has 50 levels, a separate side-view camera and shelf-support rules, curved cuts, and separate local saves. Those systems stay in the web and Android editions.
+- [Rojo place-build instructions](https://rojo.space/docs/v7/getting-started/new-game/) · [Roblox DataStore documentation](https://create.roblox.com/docs/cloud-services/data-stores)

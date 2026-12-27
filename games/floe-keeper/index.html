@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#112b3c">
+  <meta name="theme-color" content="#081d2c">
   <meta name="description" content="Carve the ice and keep the crew afloat in this freehand puzzle.">
   <title>Iceberg Crew — Carve the ice. Keep the crew afloat.</title>
   <link rel="icon" href="./floe-crew-icon.png" type="image/png">
   <link rel="stylesheet" href="./style.css">
-  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <script id="crazygames-sdk" async src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
   <script defer src="./cut-geometry.js"></script>
   <script defer src="./ice-render.js"></script>
   <script defer src="./animal-models-penguin-fox.js"></script>
@@ -27,12 +27,39 @@
   <script defer src="./game.js"></script>
 </head>
 <body>
-  <main class="shell">
+  <svg class="control-symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+    <symbol id="icon-training" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5m4-2v6"/></symbol>
+    <symbol id="icon-skip" viewBox="0 0 24 24"><path d="M5 5l10 7L5 19zM19 5v14"/></symbol>
+    <symbol id="icon-speaker" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/></symbol>
+    <symbol id="icon-sound-on" viewBox="0 0 24 24"><path d="M15 9a4 4 0 010 6m3-9a8 8 0 010 12"/></symbol>
+    <symbol id="icon-sound-off" viewBox="0 0 24 24"><path d="M16 9l6 6m0-6l-6 6"/></symbol>
+    <symbol id="icon-view-top" viewBox="0 0 24 24"><path d="M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5m-9 5v8"/><path d="M12 6.5v3m-1.5-1.5h3"/></symbol>
+    <symbol id="icon-view-side" viewBox="0 0 24 24"><path d="M3 12h18M5 12l2-6h9l3 6-3 5-4 3-5-2zM7 17h3m5-2h2"/></symbol>
+    <symbol id="icon-levels" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="icon-undo" viewBox="0 0 24 24"><path d="M9 5L4 10l5 5m-5-5h10a5 5 0 010 10h-2"/></symbol>
+    <symbol id="icon-guide" viewBox="0 0 24 24"><path d="M2.5 12c2.5-4 5.7-6 9.5-6s7 2 9.5 6c-2.5 4-5.7 6-9.5 6s-7-2-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="icon-guide-off" viewBox="0 0 24 24"><path d="M3 3l18 18m-8.6-15c3.6.2 6.6 2.2 9.1 6a14.1 14.1 0 01-2.3 2.9M6.2 7.8a15.4 15.4 0 00-3.7 4.2c2.5 4 5.7 6 9.5 6 1.3 0 2.4-.2 3.5-.7"/></symbol>
+    <symbol id="icon-restart" viewBox="0 0 24 24"><path d="M20 5v5h-5m5 0a8 8 0 10.2 5"/></symbol>
+  </svg>
+  <div class="startup-screen" id="startup-screen" role="status">
+    <div class="startup-content">
+      <img class="startup-logo" src="./iceberg-crew-logo.png" alt="Iceberg Crew" width="1200" height="400" fetchpriority="high">
+      <div class="startup-progress" aria-hidden="true"></div>
+      <p>Loading the game…</p>
+    </div>
+  </div>
+  <main class="shell" id="game-shell" inert aria-busy="true">
     <header class="topbar">
-      <img class="crew-logo" src="./iceberg-crew-logo.png" alt="Iceberg Crew" width="840" height="230">
+      <img class="crew-logo" src="./iceberg-crew-logo.png" alt="Iceberg Crew" width="1200" height="400">
       <div class="top-stats">
-        <button class="quiet-button top-action" id="training-mode" type="button">Skip training</button>
-        <button class="quiet-button top-action" id="sound" type="button" aria-pressed="true">Sound on</button>
+        <button class="quiet-button top-action icon-button" id="training-mode" type="button" title="Skip training" data-skip="true">
+          <svg class="control-icon" aria-hidden="true"><use class="icon-training" href="#icon-training"/><use class="icon-skip" href="#icon-skip"/></svg>
+          <span class="control-label">Skip training</span>
+        </button>
+        <button class="quiet-button top-action icon-button" id="sound" type="button" title="Sound on" aria-pressed="true">
+          <svg class="control-icon" aria-hidden="true"><use href="#icon-speaker"/><use class="icon-on" href="#icon-sound-on"/><use class="icon-off" href="#icon-sound-off"/></svg>
+          <span class="control-label">Sound on</span>
+        </button>
       </div>
     </header>
 
@@ -62,13 +89,13 @@
         <span id="status" role="status"></span>
         <div class="board-actions">
           <div class="view-switch" role="group" aria-label="Camera view">
-            <button type="button" id="view-top" aria-pressed="true">Top View</button>
-            <button type="button" id="view-side" aria-pressed="false">Side View</button>
+            <button class="icon-button" type="button" id="view-top" title="Top View" aria-pressed="true"><svg class="control-icon" aria-hidden="true"><use href="#icon-view-top"/></svg><span class="control-label">Top View</span></button>
+            <button class="icon-button" type="button" id="view-side" title="Side View" aria-pressed="false"><svg class="control-icon" aria-hidden="true"><use href="#icon-view-side"/></svg><span class="control-label">Side View</span></button>
           </div>
-          <button class="quiet-button" id="levels-btn" type="button">Levels</button>
-          <button class="quiet-button" id="undo" type="button" hidden disabled>Undo</button>
-          <button class="quiet-button" id="guide-toggle" type="button" aria-pressed="true" hidden>Hide guide</button>
-          <button class="quiet-button" id="reset" type="button">Restart lesson</button>
+          <button class="quiet-button icon-button" id="levels-btn" type="button" title="Levels"><svg class="control-icon" aria-hidden="true"><use href="#icon-levels"/></svg><span class="control-label">Levels</span></button>
+          <button class="quiet-button icon-button" id="undo" type="button" title="Undo" hidden disabled><svg class="control-icon" aria-hidden="true"><use href="#icon-undo"/></svg><span class="control-label">Undo</span></button>
+          <button class="quiet-button icon-button" id="guide-toggle" type="button" title="Hide guide" aria-pressed="true" hidden><svg class="control-icon" aria-hidden="true"><use class="icon-on" href="#icon-guide"/><use class="icon-off" href="#icon-guide-off"/></svg><span class="control-label">Hide guide</span></button>
+          <button class="quiet-button icon-button" id="reset" type="button" title="Restart lesson"><svg class="control-icon" aria-hidden="true"><use href="#icon-restart"/></svg><span class="control-label">Restart lesson</span></button>
         </div>
       </div>
       <div class="board-wrap" id="board-wrap">

@@ -3,6 +3,7 @@ release/
 
 # Android build outputs / synced assets
 android/.gradle/
+android/local.properties
 android/app/build/
 android/app/src/main/assets/game/
 android/app/src/main/res/mipmap-xxxhdpi/

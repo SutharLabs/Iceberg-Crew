@@ -1,5 +1,7 @@
 # Iceberg Crew playtest
 
+This report covers the earlier 11-level web build and the Playable Arcade Android wrapper. See [the current build inventory](../../builds/README.md) for the 50-level web release and the standalone Android project.
+
 The playtest covered the three training lessons and all 11 campaign levels in Chrome. The checks used mouse strokes, emulated phone touch, and keyboard cuts. The percentages below are the values shown in the HUD for the tested routes. Other cut paths can produce different results.
 
 | Stage | Result | Gameplay and visual review |

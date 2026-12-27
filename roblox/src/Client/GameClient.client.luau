@@ -7,7 +7,16 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
+local function getCamera(): Camera
+	while true do
+		local current = workspace.CurrentCamera
+		if current then
+			return current
+		end
+		workspace:GetPropertyChangedSignal("CurrentCamera"):Wait()
+	end
+end
+local camera = getCamera()
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local requestCut = remotes:WaitForChild("RequestCut") :: RemoteEvent
 local requestAction = remotes:WaitForChild("RequestAction") :: RemoteEvent
@@ -78,22 +87,24 @@ local function makeButton(text: string, xOffset: number): TextButton
 end
 
 local nextBtn = makeButton("Next", -12)
+nextBtn.Visible = false
 local restartBtn = makeButton("Restart", -108)
 local undoBtn = makeButton("Undo", -204)
 
-undoBtn.MouseButton1Click:Connect(function()
+undoBtn.Activated:Connect(function()
 	requestAction:FireServer("undo")
 end)
-restartBtn.MouseButton1Click:Connect(function()
+restartBtn.Activated:Connect(function()
 	requestAction:FireServer("restart")
 end)
-nextBtn.MouseButton1Click:Connect(function()
+nextBtn.Activated:Connect(function()
 	requestAction:FireServer("next")
 end)
 
 -- Physics state mirrored locally for smooth 60 FPS spring-damper rocking + heave
 local tiltAngle, tiltVel, tiltTarget = 0, 0, 0
 local heaveOffset, heaveVel, heaveTarget = 0, 0, 0
+local pivotModel: Model? = nil
 local basePivot: CFrame? = nil
 
 stateUpdated.OnClientEvent:Connect(function(payload)
@@ -109,19 +120,15 @@ stateUpdated.OnClientEvent:Connect(function(payload)
 	)
 	undoBtn.AutoButtonColor = payload.canUndo
 	undoBtn.BackgroundTransparency = payload.canUndo and 0 or 0.55
-	nextBtn.Visible = payload.won
+	nextBtn.Visible = payload.canAdvance
 	tiltTarget = payload.targetTilt or 0
 	heaveTarget = payload.heaveTarget or 0
 	if payload.impulse and payload.impulse ~= 0 then
 		tiltVel = math.clamp(tiltVel + payload.impulse * 2.2, -2.5, 2.5)
 		heaveVel = math.clamp(heaveVel + 1.8, -6, 6)
 	end
-	local board = workspace:FindFirstChild("Board_" .. player.UserId)
-	local model = board and board:FindFirstChild("SnowBlock") :: Model?
-	if model and model.PrimaryPart then
-		basePivot = model:GetPivot()
-	end
 end)
+requestAction:FireServer("sync")
 
 RunService.RenderStepped:Connect(function(dt)
 	local clampedDt = math.min(0.05, dt)
@@ -132,8 +139,14 @@ RunService.RenderStepped:Connect(function(dt)
 
 	local board = workspace:FindFirstChild("Board_" .. player.UserId)
 	local model = board and board:FindFirstChild("SnowBlock") :: Model?
-	if model and model.PrimaryPart and basePivot then
-		model:PivotTo(basePivot * CFrame.new(0, heaveOffset, 0) * CFrame.Angles(0, 0, -tiltAngle))
+	if model and model.PrimaryPart then
+		if model ~= pivotModel then
+			pivotModel = model
+			basePivot = model:GetPivot()
+		end
+		if basePivot then
+			model:PivotTo(basePivot * CFrame.new(0, heaveOffset, 0) * CFrame.Angles(0, 0, -tiltAngle))
+		end
 	end
 end)
 

@@ -118,20 +118,13 @@
   let trainingStep = trainingDone ? null : Math.max(0, Math.min(training.length - 1, Number(trainingSave.step) || 0));
   let guideVisible = true;
   let guidePath = null;
-  const expandedCampaign = saved.completed && saved.campaignSize !== campaign.length;
-  const campaignIndex = (value) => Math.max(0, Math.min(campaign.length - 1, Math.trunc(Number(value) || 0)));
-  let levelIndex = campaignIndex(saved.level);
-  if (expandedCampaign) levelIndex = Math.max(levelIndex, levels.length);
-  let highestUnlocked = Math.max(levelIndex, campaignIndex(saved.highestUnlocked), saved.completed && !expandedCampaign ? campaign.length - 1 : 0);
-  let campaignComplete = Boolean(saved.completed && !expandedCampaign);
-  let lastTopLevel = Math.min(levels.length - 1, levelIndex);
-  let lastSideLevel = levelIndex >= levels.length ? levelIndex : levels.length;
+  let {
+    levelIndex, lastTopLevel, lastSideLevel, highestTopUnlocked, highestSideUnlocked,
+    campaignComplete, bestScore, levelStars, levelBestScores
+  } = restoreCampaignProgress(saved);
   let challengeIndex = null, undersideBoard = null, sideSupport = null;
   let keyboardCut = null;
   let pausedSurface = null;
-  let bestScore = Number(saved.bestScore || 0);
-  let levelStars = Array.isArray(saved.levelStars) ? saved.levelStars.slice(0, campaign.length).map(v => Math.max(0, Math.min(3, Number(v) || 0))) : Array(campaign.length).fill(0);
-  let levelBestScores = Array.isArray(saved.levelBestScores) ? saved.levelBestScores.slice(0, campaign.length).map(v => Math.max(0, Number(v) || 0)) : Array(campaign.length).fill(0);
   let score = 0, cuts = 0, removed = 0, poly = [], crew = [], cast = [], originArea = 1;
   let layout = { x: 0, y: 0, w: 0, h: 0, taper: 0 }, drag = null, previous = null, lost = false, reviveUsed = false, scoreBoost = false, braceActive = false;
   let fittedBoard = {width: 0, height: 0};
@@ -152,6 +145,7 @@
   let lastRewardAt = (() => { try { return Number(sessionStorage.getItem('floe-keeper-last-reward') || 0); } catch { return 0; } })();
   let lastReviveOfferedAt = (() => { try { return Number(sessionStorage.getItem(reviveOfferKey) || 0); } catch { return 0; } })();
   let sdkReady = false, gameplayActive = false, platformMuted = false;
+  let startupFinished = false, sdkLoading = false;
   let adBusy = false, adMuted = false, rewardedAdsBlocked = false;
   const inTraining = () => trainingStep !== null && challengeIndex === null;
   const inChallenge = () => challengeIndex !== null;
@@ -177,12 +171,84 @@
     });
   }
 
+  function restoreCampaignProgress(data) {
+    const firstSide = levels.length, lastLevel = campaign.length - 1;
+    const knownTopCounts = {8: 8, 11: 8, 20: 14, 50: 35};
+    const savedLevel = Number(data.level ?? 0), savedUnlock = Number(data.highestUnlocked ?? savedLevel);
+    const savedFrontier = Math.max(savedLevel, savedUnlock);
+    const starsCount = Array.isArray(data.levelStars) ? data.levelStars.length : 0;
+    const scoresCount = Array.isArray(data.levelBestScores) ? data.levelBestScores.length : 0;
+    const awardsCount = Math.max(starsCount, scoresCount);
+    const canInferSize = Number.isInteger(savedLevel) && savedLevel >= 0 &&
+      Number.isInteger(savedUnlock) && savedUnlock >= 0 &&
+      data.campaignSize == null && data.topLevelCount == null &&
+      data.lastTopLevel == null && data.lastSideLevel == null &&
+      data.highestTopUnlocked == null && data.highestSideUnlocked == null;
+    const awardsIdentifySize = awardsCount >= 11 && knownTopCounts[awardsCount] && savedFrontier < awardsCount;
+    // The original campaign placed Side View at indices 8–10 before adding per-level awards or chapter fields.
+    const noAwardsLegacy = !Array.isArray(data.levelStars) && !Array.isArray(data.levelBestScores) &&
+      savedFrontier >= 8 && savedFrontier <= 10;
+    let assumedCount = campaign.length;
+    if (canInferSize && awardsIdentifySize) assumedCount = awardsCount;
+    if (canInferSize && noAwardsLegacy) assumedCount = 11;
+    const savedCount = Math.max(1, Math.trunc(Number(data.campaignSize) || assumedCount));
+    const savedTopCount = Math.max(1, Math.min(savedCount,
+      Math.trunc(Number(data.topLevelCount) || knownTopCounts[savedCount] || firstSide)));
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, Math.trunc(Number(value) || 0)));
+    const currentIndex = index => index < savedTopCount
+      ? Math.min(index, firstSide - 1)
+      : Math.min(firstSide + index - savedTopCount, lastLevel);
+    const savedIndex = value => clamp(value, 0, savedCount - 1);
+    const resume = currentIndex(savedIndex(data.level));
+    const legacyUnlock = savedIndex(data.highestUnlocked ?? data.level);
+    const remapAwards = (entries, max) => {
+      const result = Array(campaign.length).fill(0);
+      if (Array.isArray(entries)) entries.slice(0, Math.min(savedCount, campaign.length)).forEach((value, index) => {
+        const current = currentIndex(index);
+        result[current] = Math.max(result[current], clamp(value, 0, max));
+      });
+      return result;
+    };
+    const levelStars = remapAwards(data.levelStars, 3);
+    const levelBestScores = remapAwards(data.levelBestScores, Number.MAX_SAFE_INTEGER);
+    const earnedUnlock = (start, end) => {
+      for (let i = end; i >= start; i--) {
+        if (levelStars[i] || levelBestScores[i]) return Math.min(i + 1, end);
+      }
+      return start;
+    };
+    // The versions before stars and the camera switch advanced through Top View first.
+    const sequentialSave = (savedCount === 8 || savedCount === 11) && !Array.isArray(data.levelStars);
+    const sequentialTopCleared = sequentialSave && (data.completed || legacyUnlock >= savedTopCount);
+    const topHint = data.highestTopUnlocked ??
+      (sequentialTopCleared ? savedTopCount : legacyUnlock < savedTopCount ? Math.max(legacyUnlock, resume < firstSide ? resume : 0) : 0);
+    const highestTopUnlocked = Math.max(clamp(topHint, 0, firstSide - 1), earnedUnlock(0, firstSide - 1));
+    const sideHint = data.highestSideUnlocked ?? (legacyUnlock >= savedTopCount ? legacyUnlock : savedTopCount);
+    const highestSideUnlocked = Math.max(firstSide, currentIndex(savedIndex(sideHint)),
+      resume >= firstSide ? resume : 0, earnedUnlock(firstSide, lastLevel));
+    const lastTopLevel = clamp(data.lastTopLevel ?? (resume < firstSide ? resume : highestTopUnlocked), 0, highestTopUnlocked);
+    const lastSideLevel = data.lastSideLevel == null
+      ? (resume >= firstSide ? resume : highestSideUnlocked)
+      : clamp(currentIndex(savedIndex(data.lastSideLevel)), firstSide, highestSideUnlocked);
+    return {
+      levelIndex: resume < firstSide ? lastTopLevel : lastSideLevel,
+      lastTopLevel, lastSideLevel, highestTopUnlocked, highestSideUnlocked, levelStars, levelBestScores,
+      campaignComplete: data.completed === true && savedCount === campaign.length && savedTopCount === firstSide,
+      bestScore: Math.max(Number(data.bestScore) || 0, ...levelBestScores)
+    };
+  }
+
   function save(resume = levelIndex) {
     if (inTraining() || inChallenge()) return;
+    if (resume < levels.length) lastTopLevel = resume;
+    else lastSideLevel = resume;
+    const reachedSide = highestSideUnlocked > levels.length || levelStars[levels.length - 1] > 0;
+    const highestUnlocked = reachedSide ? highestSideUnlocked : highestTopUnlocked;
     try {
       localStorage.setItem(key, JSON.stringify({
         level: resume, highestUnlocked, bestScore, completed: campaignComplete,
-        campaignSize: campaign.length, levelStars, levelBestScores
+        campaignSize: campaign.length, topLevelCount: levels.length,
+        lastTopLevel, lastSideLevel, highestTopUnlocked, highestSideUnlocked, levelStars, levelBestScores
       }));
       localStorage.setItem('pk:floe-keeper', JSON.stringify({ best: highestUnlocked + 1, completed: campaignComplete }));
     } catch { /* private browsing */ }
@@ -212,7 +278,14 @@
       applyPlatformSettings(sdk.game.settings);
       sdk.game.addSettingsChangeListener?.(applyPlatformSettings);
     } catch { /* The settings module may be unavailable in preview. */ }
-    signalGameplayStart();
+    if (!startupFinished) {
+      try {
+        sdk.game.loadingStart?.();
+        sdkLoading = true;
+      } catch { /* Loading telemetry is optional during local preview. */ }
+    } else if ($('overlay').classList.contains('hidden') && $('levels-overlay').classList.contains('hidden')) {
+      signalGameplayStart();
+    }
     if (!rewardedAdsEnabled) return;
     try {
       if (await sdk.ad?.hasAdblock?.()) suppressRewardedAds();
@@ -255,7 +328,7 @@
     }
   }
   function signalGameplayStart() {
-    if (!sdkReady || lost || gameplayActive) return;
+    if (!startupFinished || !sdkReady || lost || gameplayActive) return;
     scheduleGameplaySignal(true);
   }
   function signalGameplayStop() {
@@ -323,7 +396,7 @@
   }
   function computeMassProperties(points, animals, isUnderside = false) {
     const buoyancyCenter = centroid(points);
-    const iceMass = Math.max(0.01, area(points));
+    const iceMass = Math.max(.01, area(points));
     let totalMass = iceMass;
     let weightedX = buoyancyCenter[0] * iceMass;
     let weightedY = buoyancyCenter[1] * iceMass;
@@ -334,31 +407,73 @@
       weightedX += x * mass;
       weightedY += y * mass;
     });
-    const tideOffset = (level().tide || 0) * (isUnderside ? .18 : .28);
-    const com = [weightedX / totalMass + tideOffset, weightedY / totalMass];
+    const com = [weightedX / totalMass, weightedY / totalMass];
     const leverX = com[0] - buoyancyCenter[0];
-    const torque = totalMass * leverX;
-    // Narrower/smaller ice has lower hydrostatic restoring stiffness, so it tips more easily.
-    const stiffness = Math.max(0.26, iceMass * (isUnderside ? 2.8 : 2.35));
+    const momentX = totalMass * leverX;
+    const momentY = totalMass * (com[1] - buoyancyCenter[1]);
+    const tide = level().tide || 0;
+    let heelX, heelY = 0;
+
+    if (isUnderside) {
+      // Ice removed below the waterline changes the load lever without shrinking the waterplane.
+      const waterline = Math.max(...animals.map(([, y]) => y)) + .07;
+      const width = sideWaterplaneWidth(points, waterline);
+      const restoring = .09 + 2.4 * width ** 3;
+      heelX = momentX / restoring + tide * .15;
+    } else {
+      const {xx, xy, yy} = waterplaneMoments(points, buoyancyCenter);
+      // Solve for heel in both deck directions. A narrow floe resists least across its short axis.
+      const kx = .08 + 34 * xx, ky = .08 + 34 * yy, cross = 34 * xy;
+      const determinant = kx * ky - cross * cross;
+      heelX = (ky * momentX - cross * momentY) / determinant + tide * .20;
+      heelY = (kx * momentY - cross * momentX) / determinant;
+    }
     const maxAngle = isUnderside ? .16 : .22;
-    const targetTilt = Math.max(-maxAngle, Math.min(maxAngle, torque / stiffness));
-    return { buoyancyCenter, com, iceMass, totalMass, leverX, torque, targetTilt };
+    const targetTilt = Math.max(-maxAngle, Math.min(maxAngle, heelX));
+    return {buoyancyCenter, com, leverX, heel: Math.hypot(heelX, heelY), targetTilt};
   }
-  function updateTiltTarget(impulse = 0) {
+  function waterplaneMoments(points, [cx, cy]) {
+    let twiceArea = 0, xx = 0, yy = 0, xy = 0;
+    for (let index = 0; index < points.length; index++) {
+      const [ax, ay] = points[index], [bx, by] = points[(index + 1) % points.length];
+      const x = ax - cx, y = ay - cy, nextX = bx - cx, nextY = by - cy;
+      const cross = x * nextY - nextX * y;
+      twiceArea += cross;
+      xx += cross * (x * x + x * nextX + nextX * nextX);
+      yy += cross * (y * y + y * nextY + nextY * nextY);
+      xy += cross * (2 * x * y + x * nextY + nextX * y + 2 * nextX * nextY);
+    }
+    const winding = Math.sign(twiceArea);
+    return {xx: xx * winding / 12, yy: yy * winding / 12, xy: xy * winding / 24};
+  }
+  function sideWaterplaneWidth(points, waterline) {
+    const crossings = [];
+    for (let index = 0; index < points.length; index++) {
+      const [x, y] = points[index], [nextX, nextY] = points[(index + 1) % points.length];
+      if ((y > waterline) === (nextY > waterline)) continue;
+      crossings.push(x + (nextX - x) * (waterline - y) / (nextY - y));
+    }
+    crossings.sort((a, b) => a - b);
+    let width = 0;
+    for (let index = 1; index < crossings.length; index += 2) width += crossings[index] - crossings[index - 1];
+    return width;
+  }
+  function updateTiltTarget(afterCut = false) {
     if (!poly.length) {
       tiltState = { angle: 0, velocity: 0, target: 0, lastTime: 0 };
-      return;
+      return 0;
     }
     const props = computeMassProperties(poly, crew, !!undersideBoard);
+    const equilibriumShift = props.targetTilt - tiltState.target;
     tiltState.target = props.targetTilt;
     if (reducedMotion.matches) {
       tiltState.angle = props.targetTilt;
       tiltState.velocity = 0;
-    } else if (impulse) {
-      const inertia = Math.max(0.08, props.totalMass * .35);
-      tiltState.velocity = Math.max(-1.6, Math.min(1.6, tiltState.velocity + impulse / inertia));
+    } else if (afterCut) {
+      tiltState.velocity = Math.max(-.38, Math.min(.38, tiltState.velocity + equilibriumShift * 4));
     }
     if (!tiltState.lastTime) tiltState.lastTime = performance.now();
+    return equilibriumShift;
   }
   function stepTilt(now) {
     if (reducedMotion.matches) {
@@ -492,10 +607,17 @@
     ctx.restore();
   }
   function stability(points, animals) {
-    const {com} = computeMassProperties(points, animals, false);
-    const near = contains(points, com) ? distanceToBoundary(points, com) : 0;
-    const threshold = level().margin - (braceActive ? .045 : 0);
-    return {safe: near >= threshold, reserve: Math.max(0, Math.min(1, (near - threshold) / .15))};
+    const stage = level();
+    const shelfMargin = stage.margin * .21 - (braceActive ? .014 : 0);
+    const shelfReserve = Math.min(...animals.map((animal, index) => {
+      const distance = contains(points, animal) ? distanceToBoundary(points, animal) : 0;
+      return (distance - surfaceCrew[cast[index]].clearance - shelfMargin) / .115;
+    }));
+    const {heel} = computeMassProperties(points, animals, false);
+    const heelLimit = .24 - stage.margin * .40 + (braceActive ? .042 : 0);
+    const heelReserve = 1 - heel / heelLimit;
+    const reason = shelfReserve < -1e-6 ? 'shelf' : heelReserve < -1e-6 ? 'heel' : null;
+    return {safe: reason === null, reserve: Math.max(0, Math.min(1, shelfReserve, heelReserve)), reason};
   }
 
   function beginLevel(withBoost = false) {
@@ -533,7 +655,8 @@
       dot.classList.toggle('complete', practice && index < trainingStep);
       dot.classList.toggle('current', practice && index === trainingStep);
     });
-    $('training-mode').textContent = practice ? (trainingDone ? 'Back to levels' : 'Skip training') : 'Training';
+    labelControl('training-mode', practice ? (trainingDone ? 'Back to levels' : 'Skip training') : 'Training');
+    $('training-mode').dataset.skip = String(practice);
     $('training-mode').hidden = false;
     const viewTop = $('view-top'), viewSide = $('view-side');
     if (viewTop && viewSide) {
@@ -560,7 +683,7 @@
     $('undo').hidden = practice;
     $('undo').disabled = true;
     $('reset').disabled = false;
-    $('reset').textContent = practice ? 'Restart lesson' : inChallenge() ? 'Restart challenge' : 'Restart level';
+    labelControl('reset', practice ? 'Restart lesson' : inChallenge() ? 'Restart challenge' : 'Restart level');
     canvas.setAttribute('aria-label', `${bottom ? 'Side view of the ice.' : 'Surface view of the ice.'} Draw a cut from water to water. Use the arrow keys to move, Space to start or finish a cut, and Escape to cancel.`);
     guideVisible = practice || (bottom && !!stage.guide);
     refreshGuide();
@@ -585,7 +708,7 @@
     }) || null;
     if (undersideBoard) guidePath = cuts === 0 ? stage.guide || null : null;
     $('guide-toggle').hidden = !guidePath;
-    $('guide-toggle').textContent = guideVisible ? 'Hide guide' : 'Show guide';
+    labelControl('guide-toggle', guideVisible ? 'Hide guide' : 'Show guide');
     $('guide-toggle').setAttribute('aria-pressed', String(guideVisible));
   }
   function updateHud() {
@@ -747,7 +870,8 @@
   function floeTilt(motion, progress) {
     if (!motion) return 0;
     const wave = Math.sin(progress * Math.PI * 2.1) * Math.sin(progress * Math.PI);
-    return motion.sign * wave * (motion.wobble ? .055 : .014);
+    const rocking = motion.wobble ? .032 : (.005 + .015 * motion.relativeSize) * Math.abs(motion.direction.x);
+    return motion.sign * wave * rocking;
   }
 
   function drawSideIce(polygon, supports = []) {
@@ -1558,7 +1682,8 @@
       const wobbly = check.reserve < .3;
       return {
         valid: true, safe: check.safe, wobbly, piece: detached,
-        label: check.safe ? `+${pct}% · ${wobbly ? 'Wobbly' : 'Steady'}${leanTag}` : `+${pct}% · Tipping!`
+        label: check.safe ? `+${pct}% · ${wobbly ? 'Wobbly' : 'Steady'}${leanTag}` :
+          `+${pct}% · ${check.reason === 'shelf' ? 'Shelf giving way!' : 'Tipping!'}`
       };
     } catch { return null; }
   }
@@ -1824,16 +1949,14 @@
     const center = centroid(result.discarded), retained = centroid(poly);
     const dx = center[0] - retained[0], dy = center[1] - retained[1];
     const length = Math.hypot(dx, dy) || 1;
-    // Angular impulse from removed mass × lever arm (removing mass left shifts buoyancy right → left side dips).
-    const cutImpulse = result.removed * (center[0] - retained[0]) * 3.2;
-    updateTiltTarget(cutImpulse);
+    const lean = updateTiltTarget(true);
     updateHeave(removed / originArea, result.removed / originArea);
     spawnWaterRipple(center, .7 + result.removed / originArea * 1.4, .85);
     spawnWaterRipple([center[0], .18], .5 + result.removed / originArea * .9, .55);
     const wobble = sideSupport.reserve < .3;
     const motion = {
       polygon: result.discarded, center, direction: {x: dx / length, y: dy / length},
-      sign: dx > 0 ? -1 : 1, wobble, start: performance.now(), duration: 690,
+      sign: Math.sign(lean || dx) || 1, wobble, start: performance.now(), duration: 690,
       relativeSize: result.removed / originArea
     };
     if (!sideSupport.safe) {
@@ -1857,7 +1980,8 @@
     const plan = undersidePlan || planBreakup(motion.sign);
     motion.breaking = true;
     breakup = {plan, motion, reason, start: performance.now(), phase: 'tilting', played: new Set()};
-    note(undersideBoard ? 'The support is giving way. Hold on!' : 'The ice is tilting. Hold on!');
+    note(undersideBoard || motion.stability?.reason === 'shelf'
+      ? 'The support is giving way. Hold on!' : 'The ice is tilting. Hold on!');
     if (reducedMotion.matches) {
       breakup.start -= breakupScene.duration;
       audio.cue('crack', 0, .72);
@@ -1888,9 +2012,7 @@
     const center = centroid(detached), mainCenter = centroid(next);
     const dx = center[0] - mainCenter[0], dy = center[1] - mainCenter[1];
     const length = Math.hypot(dx, dy) || 1;
-    // Angular impulse from removed mass × lever arm so heavier/farther offcuts rock the block more.
-    const cutImpulse = amount * (center[0] - mainCenter[0]) * 3.8;
-    updateTiltTarget(cutImpulse);
+    const lean = updateTiltTarget(true);
     updateHeave(removed / originArea, amount / originArea);
     spawnWaterRipple(center, .8 + amount / originArea * 1.8, 1);
     spawnWaterRipple(mainCenter, .6 + amount / originArea * 1.0, .65);
@@ -1900,7 +2022,7 @@
       polygon: detached,
       center,
       direction: {x: dx / length, y: dy / length},
-      sign: dx > 0 ? -1 : 1,
+      sign: Math.sign(lean || dx) || 1,
       stability: remaining,
       wobble,
       start: performance.now(),
@@ -1908,7 +2030,7 @@
       relativeSize: amount / originArea
     };
     if (!remaining.safe) {
-      startBreakup(motion);
+      startBreakup(motion, remaining.reason === 'shelf' ? 'support' : 'tipping');
       return;
     }
     audio.cue('cut', audioPan(center[0]), .60);
@@ -1919,7 +2041,7 @@
 
   function finishCut() {
     const balance = stability(poly, crew);
-    if (!balance.safe) { fail('tipping'); return; }
+    if (!balance.safe) { fail(balance.reason === 'shelf' ? 'support' : 'tipping'); return; }
     const steadyAdvice = balance.reserve < .3 ? 'The ice is wobbling. Leave a wider shelf around the crew.' :
       'The crew is steady. Keep trimming toward your goal.';
     const stage = level();
@@ -1991,7 +2113,7 @@
       bridge: 'The shelf between the animals cracked. Leave a thicker connection under the crew.',
       split: 'The crew ended up on separate pieces. Keep the upper shelf connected.',
       'underside-cuts': 'The crew is safe. Take a larger piece from the lower edge on your next run.',
-      tipping: 'The crew slipped into the water. Leave a wider ledge beneath them on your next run.',
+      tipping: 'The floe tilted too far. Trim opposite edges to keep the crew’s weight centered.',
       cuts: 'The crew is safe. Try taking larger pieces from opposite edges.'
     };
     $('dialog-copy').textContent = tips[kind];
@@ -2021,13 +2143,14 @@
     if (scoreBoost) { score *= 2; scoreBoost = false; }
     const targetCuts = undersideBoard ? 2 : (levelIndex < 4 ? 2 : 3);
     const stars = cuts <= targetCuts && steady ? 3 : (cuts <= targetCuts || steady ? 2 : 1);
+    const nextLevel = levelIndex === levels.length - 1 ? lastSideLevel : Math.min(levelIndex + 1, campaign.length - 1);
     if (!inChallenge()) {
       bestScore = Math.max(bestScore, score);
       levelStars[levelIndex] = Math.max(levelStars[levelIndex] || 0, stars);
       levelBestScores[levelIndex] = Math.max(levelBestScores[levelIndex] || 0, score);
       if (levelIndex === campaign.length - 1) campaignComplete = true;
-      const nextLevel = Math.min(levelIndex + 1, campaign.length - 1);
-      highestUnlocked = Math.max(highestUnlocked, nextLevel);
+      if (nextLevel < levels.length) highestTopUnlocked = Math.max(highestTopUnlocked, nextLevel);
+      else highestSideUnlocked = Math.max(highestSideUnlocked, nextLevel);
       save(nextLevel);
     }
     updateHud();
@@ -2090,10 +2213,7 @@
       actions.append(button('Retry level', 'secondary', beginLevel));
       const label = levelIndex === levels.length - 1 ? 'Play Side View' : 'Next level';
       actions.append(button(label, '', () => {
-        levelIndex = Math.min(campaign.length - 1, levelIndex + 1);
-        if (levelIndex < levels.length) lastTopLevel = levelIndex;
-        else lastSideLevel = levelIndex;
-        save();
+        levelIndex = nextLevel;
         beginLevel();
       }));
     }
@@ -2225,8 +2345,7 @@
       label.textContent = title;
       grid.append(label);
       for (let i = start; i < end; i++) {
-        // Level 9 starts the Side View chapter and is always accessible to match the View Switcher.
-        const unlocked = i <= highestUnlocked || i === levels.length;
+        const unlocked = i <= (i < levels.length ? highestTopUnlocked : highestSideUnlocked);
         const stars = levelStars[i] || 0;
         const best = levelBestScores[i] || 0;
         const tile = document.createElement('button');
@@ -2255,8 +2374,6 @@
             challengeIndex = null;
             trainingDone = true;
             trainingStep = null;
-            if (i < levels.length) lastTopLevel = i;
-            else lastSideLevel = i;
             levelIndex = i;
             saveTraining();
             beginLevel();
@@ -2284,12 +2401,12 @@
   $('reset').addEventListener('click', () => { if (!adBusy) beginLevel(); });
   function savePausedSurface() {
     return !underneath() && !lost && !cutAnimation && !breakup
-      ? {poly, removed, cuts, score, previous, reviveUsed, scoreBoost, braceActive, guideVisible,
+      ? {levelIndex, poly, removed, cuts, score, previous, reviveUsed, scoreBoost, braceActive, guideVisible,
         status: $('status').textContent, hintOpacity: $('board-hint').style.opacity}
       : null;
   }
   function restorePausedSurface(surface) {
-    if (!surface) return;
+    if (!surface || surface.levelIndex !== levelIndex) return;
     ({poly, removed, cuts, score, previous, reviveUsed, scoreBoost, braceActive, guideVisible} = surface);
     $('board-hint').style.opacity = surface.hintOpacity;
     refreshGuide();
@@ -2344,9 +2461,14 @@
     refreshGuide();
     requestDraw();
   });
+  function labelControl(id, label) {
+    const button = $(id);
+    button.title = label;
+    button.querySelector('.control-label').textContent = label;
+  }
   function updateSoundButton() {
     const effectiveMute = muted || platformMuted || adMuted;
-    $('sound').textContent = effectiveMute ? 'Sound off' : 'Sound on';
+    labelControl('sound', effectiveMute ? 'Sound off' : 'Sound on');
     $('sound').setAttribute('aria-pressed', String(!effectiveMute));
     $('sound').disabled = platformMuted || adBusy;
     audio.setMuted(effectiveMute);
@@ -2402,5 +2524,20 @@
     }
   });
   $('best-score').textContent = String(bestScore);
-  updateSoundButton(); setupAnimalRenderer(); initSdk(); beginLevel();
+  if (window.CrazyGames?.SDK) initSdk();
+  else $('crazygames-sdk')?.addEventListener('load', initSdk, {once: true});
+  updateSoundButton();
+  setupAnimalRenderer();
+  beginLevel();
+  requestAnimationFrame(() => {
+    startupFinished = true;
+    $('game-shell').inert = false;
+    $('game-shell').removeAttribute('aria-busy');
+    $('startup-screen').classList.add('startup-ready');
+    $('startup-screen').setAttribute('aria-hidden', 'true');
+    if (sdkLoading) {
+      try { window.CrazyGames.SDK.game.loadingStop?.(); } catch { /* Optional loading telemetry. */ }
+    }
+    signalGameplayStart();
+  });
 })();
