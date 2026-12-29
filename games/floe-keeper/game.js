@@ -1993,7 +1993,31 @@
     const {pieces, error} = geometry.split(poly, stroke);
     if (error) return rejectCut(error);
     const keepIndex = pieces.findIndex((piece) => crew.every((animal) => contains(piece, animal)));
-    if (keepIndex < 0) return rejectCut('Keep all the animals on the same piece of ice.');
+    if (keepIndex < 0) {
+      const a0 = area(pieces[0]), a1 = area(pieces[1]);
+      const keep = a0 >= a1 ? 0 : 1;
+      const nextSplit = pieces[keep];
+      const offSplit = pieces[1 - keep];
+      previous = {poly, removed, cuts, score};
+      poly = nextSplit;
+      removed += area(offSplit);
+      cuts++;
+      const cOff = centroid(offSplit), cMain = centroid(nextSplit);
+      const sdx = cOff[0] - cMain[0], sdy = cOff[1] - cMain[1], slen = Math.hypot(sdx, sdy) || 1;
+      updateHud();
+      startBreakup({
+        polygon: offSplit,
+        center: cOff,
+        direction: {x: sdx / slen, y: sdy / slen},
+        sign: sdx >= 0 ? 1 : -1,
+        stability: {safe: false, reserve: 0},
+        wobble: true,
+        start: performance.now(),
+        duration: 900,
+        relativeSize: area(offSplit) / originArea
+      }, 'split');
+      return;
+    }
     const next = pieces[keepIndex];
     const crowded = crew.findIndex((animal, index) => distanceToBoundary(next, animal) < surfaceCrew[cast[index]].clearance);
     if (crowded >= 0) return rejectCut(`Give the ${surfaceCrew[cast[crowded]].name} more room around the cut.`);

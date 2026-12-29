@@ -517,8 +517,30 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 		end
 	end
 	if not keepIndex then
-		st.status = "Keep all the animals on the same piece of ice."
-		pushState(player, st, 0)
+		-- Actually split the iceberg, capsize & drop the crew into the water, and fail the run!
+		local a1 = CutGeometry.area(pieces[1])
+		local a2 = CutGeometry.area(pieces[2])
+		local keep = (a1 >= a2) and 1 or 2
+		local nextSplit = pieces[keep]
+		local offSplit = pieces[3 - keep]
+		local cOff = CutGeometry.centroid(offSplit)
+		local cMain = CutGeometry.centroid(nextSplit)
+		local sdx, sdy = cOff[1] - cMain[1], cOff[2] - cMain[2]
+		local sLen = math.max(0.001, math.sqrt(sdx * sdx + sdy * sdy))
+		local splitDir = { sdx / sLen, sdy / sLen }
+		st.previous = {
+			poly = clonePoly(st.poly),
+			removed = st.removed,
+			cuts = st.cuts,
+			score = st.score,
+		}
+		st.poly = nextSplit
+		st.removed += CutGeometry.area(offSplit)
+		st.cuts += 1
+		st.lost = true
+		st.status = "You split the crew! Keep everyone on the same piece of ice."
+		buildBoardFolder(player, st)
+		pushState(player, st, sdx * 0.45, offSplit, splitDir)
 		return
 	end
 
