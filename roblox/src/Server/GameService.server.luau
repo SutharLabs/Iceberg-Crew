@@ -404,7 +404,7 @@ local function saveProgress(player: Player, st: PlayerState)
 	end)
 end
 
-local function pushState(player: Player, st: PlayerState, impulse: number?)
+local function pushState(player: Player, st: PlayerState, impulse: number?, detachedPoly: { CutGeometry.Vec2 }?, detachedDir: { number }?)
 	local lvl = getLevel(st)
 	local stability = CutGeometry.assessStability(st.poly, lvl.crew, lvl.margin, lvl.tide)
 	local removedRatio = st.removed / math.max(0.01, st.originArea)
@@ -432,6 +432,8 @@ local function pushState(player: Player, st: PlayerState, impulse: number?)
 		heaveTarget = math.min(1.6, removedRatio * 2.4),
 		impulse = impulse or 0,
 		poly = st.poly,
+		detachedPoly = detachedPoly,
+		detachedDir = detachedDir,
 	})
 end
 
@@ -440,7 +442,7 @@ local function beginLevel(player: Player, st: PlayerState, mode: "training" | "c
 	local maxIdx = mode == "training" and #Levels.Training or #Levels.Campaign
 	st.levelIndex = math.clamp(index, 1, maxIdx)
 	local lvl = getLevel(st)
-	st.poly = clonePoly(lvl.points)
+	st.poly = CutGeometry.roundPolygon(clonePoly(lvl.points), 2)
 	st.originArea = CutGeometry.area(st.poly)
 	st.removed = 0
 	st.cuts = 0
@@ -490,7 +492,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	local b: CutGeometry.Vec2 = { tonumber(pB[1]) or 0, tonumber(pB[2]) or 0 }
 	local lvl = getLevel(st)
 
-	local pieces, err = CutGeometry.splitLine(st.poly, a, b)
+	local pieces, err = CutGeometry.splitLine(st.poly, a, b, true)
 	if not pieces then
 		st.status = err or "Invalid cut."
 		pushState(player, st, 0)
@@ -544,7 +546,10 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 
 	local detachedCenter = CutGeometry.centroid(detached)
 	local retainedCenter = CutGeometry.centroid(nextPoly)
-	local impulse = cutAmount * (detachedCenter[1] - retainedCenter[1]) * 3.8
+	local dx, dy = detachedCenter[1] - retainedCenter[1], detachedCenter[2] - retainedCenter[2]
+	local dLen = math.max(0.001, math.hypot(dx, dy))
+	local detachedDir = { dx / dLen, dy / dLen }
+	local impulse = cutAmount * dx * 3.8
 
 	st.poly = nextPoly
 	st.removed += cutAmount
@@ -579,7 +584,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	end
 
 	buildBoardFolder(player, st)
-	pushState(player, st, impulse)
+	pushState(player, st, impulse, detached, detachedDir)
 end)
 
 requestAction.OnServerEvent:Connect(function(player: Player, action: any, arg: any)

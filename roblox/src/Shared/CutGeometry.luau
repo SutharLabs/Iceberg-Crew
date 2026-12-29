@@ -100,8 +100,54 @@ local function segIntersect(a: Vec2, b: Vec2, c: Vec2, d: Vec2): (number?, numbe
 	return nil, nil
 end
 
--- Splits a simple polygon along a straight line segment (a -> b) that crosses two edges.
-function CutGeometry.splitLine(poly: { Vec2 }, a: Vec2, b: Vec2): ({ { Vec2 } }?, string?)
+-- Softly rounds sharp iceberg corners using Chaikin corner-cutting.
+function CutGeometry.roundPolygon(poly: { Vec2 }, iterations: number?): { Vec2 }
+	local pts = poly
+	local passes = iterations or 1
+	for _ = 1, passes do
+		local n = #pts
+		if n < 3 or n >= 48 then
+			break
+		end
+		local nextPts: { Vec2 } = {}
+		for i = 1, n do
+			local a = pts[i]
+			local b = pts[(i % n) + 1]
+			table.insert(nextPts, { a[1] * 0.78 + b[1] * 0.22, a[2] * 0.78 + b[2] * 0.22 })
+			table.insert(nextPts, { a[1] * 0.22 + b[1] * 0.78, a[2] * 0.22 + b[2] * 0.78 })
+		end
+		pts = nextPts
+	end
+	return pts
+end
+
+-- Generates organic jagged fracture interior points between h1 and h2.
+local function buildFractureSeam(pStart: Vec2, pEnd: Vec2): { Vec2 }
+	local dx, dy = pEnd[1] - pStart[1], pEnd[2] - pStart[2]
+	local len = math.hypot(dx, dy)
+	if len < 0.08 then
+		return {}
+	end
+	local nx, ny = -dy / len, dx / len
+	local steps = math.clamp(math.floor(len * 11), 3, 7)
+	local amp = math.min(0.032, len * 0.075)
+	local seed = pStart[1] * 31.7 + pStart[2] * 17.3 + pEnd[1] * 13.1 + pEnd[2] * 23.9
+	local seam: { Vec2 } = {}
+	for i = 1, steps - 1 do
+		local t = i / steps
+		local envelope = math.sin(t * math.pi)
+		local jag = math.sin(seed + i * 2.71) * 0.65 + math.cos(seed * 0.7 + i * 4.13) * 0.35
+		local offset = jag * amp * envelope
+		table.insert(seam, {
+			pStart[1] + dx * t + nx * offset,
+			pStart[2] + dy * t + ny * offset,
+		})
+	end
+	return seam
+end
+
+-- Splits a simple polygon along a line segment (a -> b) with realistic jagged ice fracture edges.
+function CutGeometry.splitLine(poly: { Vec2 }, a: Vec2, b: Vec2, useJagged: boolean?): ({ { Vec2 } }?, string?)
 	if CutGeometry.contains(poly, a) or CutGeometry.contains(poly, b) then
 		return nil, "Start in water, draw across the ice, and release in water."
 	end
@@ -143,11 +189,15 @@ function CutGeometry.splitLine(poly: { Vec2 }, a: Vec2, b: Vec2): ({ { Vec2 } }?
 		h1, h2 = h2, h1
 	end
 
+	local seam = (useJagged ~= false) and buildFractureSeam(h1.pt, h2.pt) or {}
 	local p1: { Vec2 } = { h1.pt }
 	for i = h1.idx + 1, h2.idx do
 		table.insert(p1, { poly[i][1], poly[i][2] })
 	end
 	table.insert(p1, h2.pt)
+	for i = #seam, 1, -1 do
+		table.insert(p1, seam[i])
+	end
 
 	local p2: { Vec2 } = { h2.pt }
 	local cursor = (h2.idx % n) + 1
@@ -156,6 +206,9 @@ function CutGeometry.splitLine(poly: { Vec2 }, a: Vec2, b: Vec2): ({ { Vec2 } }?
 		cursor = (cursor % n) + 1
 	end
 	table.insert(p2, h1.pt)
+	for i = 1, #seam do
+		table.insert(p2, seam[i])
+	end
 
 	if #p1 < 3 or #p2 < 3 then
 		return nil, "Invalid cut geometry."
