@@ -30,8 +30,8 @@
     "minWinScore": 100
   },
   "platforms": {
-    "web": "games/floe-keeper (HTML5/WebGL, 50 levels)",
-    "android": "android/ (synced offline copy of games/floe-keeper, 50 levels)",
-    "roblox": "roblox/ (Rojo/Luau port mirroring species, physics & scoring)"
+    "web": "games/floe-keeper (HTML5/WebGL, 50 Top View + 50 Side View levels)",
+    "android": "android/ (synced offline copy of games/floe-keeper, 50 Top View + 50 Side View levels)",
+    "roblox": "roblox/ (Rojo/Luau port mirroring 50 Top View levels, species, physics & scoring)"
   }
 }

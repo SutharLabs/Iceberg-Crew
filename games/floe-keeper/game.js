@@ -45,13 +45,16 @@
     ['penguin','fox','seal'], ['bear','seal','fox'], ['penguin','bear','fox','seal'], ['seal','bear','penguin','fox'],
     ['bear','fox','seal','penguin'], ['penguin','bear','seal','fox']
   ];
-  // Generate 21 additional progressively harder Surface levels (total 35 Top View + 15 Side View = 50 levels).
+  // Generate 36 additional progressively harder Surface levels (50 Top View levels total).
   const extraSurfaceNames = [
     'Frost Margin', 'Shear Ice', 'Polar Eddy', 'Icebow Bend', 'Brine Channel',
     'Drift Arc', 'Frozen Narrows', 'North Gale', 'Swell Crest', 'Crystal Shelf',
     'Aurora Drift', 'Rime Point', 'Eddy Reef', 'Glacial Spit', 'White Squall',
     'Icefield Edge', 'Breaker Ledge', 'Tempest Floe', 'Arctic Verge', 'Frozen Horizon',
-    'Polar Crown'
+    'Polar Crown', 'Icefall Bend', 'Shatter Rim', 'Bitter Swell', 'Frostline Cut',
+    'Driftspire', 'Keel Shadow', 'Cold Front', 'Glacier Crest', 'Tidal Drift',
+    'Blizzard Shelf', 'Sea Smoke', 'Arctic Pinch', 'Snowcap Spur', 'Stormwatch',
+    'Apex Floe'
   ];
   const extraSurfaceCasts = [
     ['penguin', 'seal', 'fox'], ['penguin', 'bear', 'seal'], ['fox', 'bear', 'seal', 'penguin'],
@@ -73,9 +76,9 @@
     }
     rawLevels.push({
       name,
-      trim: Math.min(54, Math.round(47 + t * 7)),
-      margin: Number((.176 + t * .018).toFixed(3)),
-      tide: Number((.132 + t * .053).toFixed(3)),
+      trim: Math.min(56, Math.round(47 + t * 9)),
+      margin: Number((.176 + t * .024).toFixed(3)),
+      tide: Number((.132 + t * .078).toFixed(3)),
       crew,
       points
     });
@@ -89,7 +92,7 @@
     return points.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale]);
   }
   const levels = rawLevels.map((lvl, index) => {
-    const scale = 1 - (index / Math.max(1, rawLevels.length - 1)) * .24;
+    const scale = 1 - (index / Math.max(1, rawLevels.length - 1)) * .26;
     return { ...lvl, points: shrinkIce(lvl.points, lvl.crew, scale) };
   });
   const surfaceCrew = {
@@ -645,7 +648,9 @@
     $('level-label').textContent = practice ? 'LESSON' : 'LEVEL';
     $('level').textContent = practice
       ? `${trainingStep + 1} / ${training.length}`
-      : `${String(levelIndex + 1).padStart(2, '0')} / ${campaign.length}`;
+      : bottom
+        ? `${String(levelIndex - levels.length + 1).padStart(2, '0')} / ${undersideLevels.length}`
+        : `${String(levelIndex + 1).padStart(2, '0')} / ${levels.length}`;
     $('level-name').textContent = stage.name;
     $('chapter-tag').textContent = practice ? 'TRAINING' : bottom
       ? 'SIDE VIEW · BELOW WATERLINE'
@@ -2199,26 +2204,27 @@
     const completedTopChapter = !inChallenge() && levelIndex === levels.length - 1;
     const completedAllLevels = !inChallenge() && levelIndex === campaign.length - 1;
     const dialogEl = $('overlay').querySelector('.dialog');
-    dialogEl?.classList.toggle('grand-victory', completedAllLevels);
+    dialogEl?.classList.toggle('grand-victory', completedAllLevels || completedTopChapter);
     const restNote = $('rest-note');
     if (completedAllLevels) {
       $('dialog-icon').textContent = '🏆';
-      $('dialog-eyebrow').textContent = `CAMPAIGN COMPLETE · ${campaign.length} / ${campaign.length}`;
+      $('dialog-eyebrow').textContent = `SIDE VIEW COMPLETE · ${undersideLevels.length} / ${undersideLevels.length}`;
       $('dialog-title').textContent = 'Congratulations!';
-      $('dialog-copy').textContent = `You kept the entire polar crew safe across all ${campaign.length} icebergs—from calm drift floes to the final storm keel! You have mastered Iceberg Crew.`;
+      $('dialog-copy').textContent = `You cleared all ${undersideLevels.length} Side View icebergs! Ready to try Top View (Levels 1–${levels.length}) on shrinking floating floes?`;
       restNote.textContent = '🌿 Take some time to rest—stretch, sip some water, and give your eyes a well-earned break. Your progress and stars are safely saved whenever you want to replay!';
       restNote.hidden = false;
       spawnCelebration(true);
+    } else if (completedTopChapter) {
+      $('dialog-icon').textContent = '🏆';
+      $('dialog-eyebrow').textContent = `TOP VIEW COMPLETE · ${levels.length} / ${levels.length}`;
+      $('dialog-title').textContent = 'Try Side View!';
+      $('dialog-copy').textContent = `You cleared all ${levels.length} Top View icebergs! Switch to Side View (Levels 1–${undersideLevels.length}) to carve ice from beneath the waterline.`;
+      restNote.hidden = true;
+      spawnCelebration(true);
     } else {
-      if (completedTopChapter) {
-        $('dialog-eyebrow').textContent = 'SIDE VIEW UNLOCKED';
-        $('dialog-title').textContent = 'Below the waterline';
-        $('dialog-copy').textContent = `Top View complete! Next is Side View (Levels ${levels.length + 1}–${campaign.length}), where you carve ice from beneath the waterline.`;
-      } else {
-        $('dialog-copy').textContent = undersideBoard
-          ? 'You removed enough ice from below and kept the shelf under the crew.'
-          : 'You met the trim goal and kept everyone afloat.';
-      }
+      $('dialog-copy').textContent = undersideBoard
+        ? 'You removed enough ice from below and kept the shelf under the crew.'
+        : 'You met the trim goal and kept everyone afloat.';
       restNote.hidden = true;
       spawnCelebration(false);
     }
@@ -2226,12 +2232,20 @@
     const actions = $('dialog-actions'); actions.replaceChildren();
     if (adsSupported()) actions.append(button('▶  Watch ad · double score, then retry', 'ad-option', requestScoreBoost));
     if (completedAllLevels) {
-      actions.append(button(`Replay Level ${campaign.length}`, 'secondary', beginLevel));
-      actions.append(button('Choose a level', '', openLevelsModal));
+      actions.append(button(`Replay Side View ${undersideLevels.length}`, 'secondary', beginLevel));
+      actions.append(button('Play Top View', '', () => {
+        levelIndex = 0;
+        beginLevel();
+      }));
+    } else if (completedTopChapter) {
+      actions.append(button(`Replay Top View ${levels.length}`, 'secondary', beginLevel));
+      actions.append(button('Play Side View', '', () => {
+        levelIndex = levels.length;
+        beginLevel();
+      }));
     } else {
       actions.append(button('Retry level', 'secondary', beginLevel));
-      const label = levelIndex === levels.length - 1 ? 'Play Side View' : 'Next level';
-      actions.append(button(label, '', () => {
+      actions.append(button('Next level', '', () => {
         levelIndex = nextLevel;
         beginLevel();
       }));
@@ -2373,7 +2387,8 @@
         tile.disabled = !unlocked;
         const num = document.createElement('span');
         num.className = 'tile-num';
-        num.textContent = unlocked ? `LEVEL ${String(i + 1).padStart(2, '0')}` : `LOCKED ${String(i + 1).padStart(2, '0')}`;
+        const displayNum = i < levels.length ? i + 1 : i - levels.length + 1;
+        num.textContent = unlocked ? `LEVEL ${String(displayNum).padStart(2, '0')}` : `LOCKED ${String(displayNum).padStart(2, '0')}`;
         const name = document.createElement('span');
         name.className = 'tile-name';
         name.textContent = campaign[i].name;
@@ -2402,7 +2417,7 @@
       }
     };
     addGroup(`Top View · Surface (Levels 1–${levels.length})`, 0, levels.length);
-    addGroup(`Side View · Underside (Levels ${levels.length + 1}–${campaign.length})`, levels.length, campaign.length);
+    addGroup(`Side View · Underside (Levels 1–${undersideLevels.length})`, levels.length, campaign.length);
     $('levels-overlay').classList.remove('hidden');
     $('levels-close')?.focus({preventScroll: true});
   }

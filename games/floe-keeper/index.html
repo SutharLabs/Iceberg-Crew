@@ -52,6 +52,10 @@
     <header class="topbar">
       <img class="crew-logo" src="./iceberg-crew-logo.png" alt="Iceberg Crew" width="1200" height="400">
       <div class="top-stats">
+        <div class="view-switch" role="group" aria-label="Camera view">
+          <button class="icon-button" type="button" id="view-top" title="Top View" aria-pressed="true"><svg class="control-icon" aria-hidden="true"><use href="#icon-view-top"/></svg><span class="control-label">Top View</span></button>
+          <button class="icon-button" type="button" id="view-side" title="Side View" aria-pressed="false"><svg class="control-icon" aria-hidden="true"><use href="#icon-view-side"/></svg><span class="control-label">Side View</span></button>
+        </div>
         <button class="quiet-button top-action icon-button" id="training-mode" type="button" title="Skip training" data-skip="true">
           <svg class="control-icon" aria-hidden="true"><use class="icon-training" href="#icon-training"/><use class="icon-skip" href="#icon-skip"/></svg>
           <span class="control-label">Skip training</span>
@@ -88,10 +92,6 @@
       <div class="board-toolbar">
         <span id="status" role="status"></span>
         <div class="board-actions">
-          <div class="view-switch" role="group" aria-label="Camera view">
-            <button class="icon-button" type="button" id="view-top" title="Top View" aria-pressed="true"><svg class="control-icon" aria-hidden="true"><use href="#icon-view-top"/></svg><span class="control-label">Top View</span></button>
-            <button class="icon-button" type="button" id="view-side" title="Side View" aria-pressed="false"><svg class="control-icon" aria-hidden="true"><use href="#icon-view-side"/></svg><span class="control-label">Side View</span></button>
-          </div>
           <button class="quiet-button icon-button" id="levels-btn" type="button" title="Levels"><svg class="control-icon" aria-hidden="true"><use href="#icon-levels"/></svg><span class="control-label">Levels</span></button>
           <button class="quiet-button icon-button" id="undo" type="button" title="Undo" hidden disabled><svg class="control-icon" aria-hidden="true"><use href="#icon-undo"/></svg><span class="control-label">Undo</span></button>
           <button class="quiet-button icon-button" id="guide-toggle" type="button" title="Hide guide" aria-pressed="true" hidden><svg class="control-icon" aria-hidden="true"><use class="icon-on" href="#icon-guide"/><use class="icon-off" href="#icon-guide-off"/></svg><span class="control-label">Hide guide</span></button>

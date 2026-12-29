@@ -123,10 +123,17 @@
       ]
     }
   ];
-  // Procedurally add 9 more progressively tighter, stormier Side View levels (15 total -> campaign Levels 36–50).
+  // Procedurally add 44 more progressively tighter, stormier Side View levels (50 Side View levels total, 1–50).
   const extraSideNames = [
-    'Cold Current', 'Shatter Arch', 'Driftwood Notch', 'Frostbite Shelf',
-    'Polar Trench', 'Sunken Spire', 'Deep Fjord', 'Twilight Keel', 'Crown of Ice'
+    'Cold Current', 'Shatter Arch', 'Driftwood Notch', 'Frostbite Shelf', 'Polar Trench',
+    'Sunken Spire', 'Deep Fjord', 'Twilight Keel', 'Crown of Ice', 'Brine Shelf',
+    'Glacial Ridge', 'Ice Cavern', 'Hollow Keel', 'Arctic Basin', 'Rime Vault',
+    'Frost Pocket', 'Dark Fathom', 'Subzero Arch', 'Blue Hollow', 'Shear Keel',
+    'Storm Pocket', 'Deep Drift', 'Cold Spire', 'Tidal Notch', 'Seafloor Rim',
+    'Frozen Arch', 'Polar Vault', 'Eddy Keel', 'Icy Cleft', 'Blizzard Keel',
+    'North Trench', 'Shatter Basin', 'Icebound Shelf', 'Crystal Keel', 'White Fathom',
+    'Gale Underbelly', 'Arctic Canyon', 'Deep Crest', 'Rime Trench', 'Twilight Arch',
+    'Polar Spire', 'Frost Abyss', 'Final Fathom', 'Crown of the Deep'
   ];
   const extraSideCasts = [
     ['penguin', 'seal', 'fox'],
@@ -141,11 +148,11 @@
   ];
   extraSideNames.forEach((name, i) => {
     const t = i / (extraSideNames.length - 1);
-    const left = .09 + t * .06;
-    const right = .91 - t * .06;
+    const left = .09 + t * .085;
+    const right = .91 - t * .085;
     const width = right - left;
-    const topY = .182 + t * .012;
-    const depth = .84 - t * .06;
+    const topY = .182 + t * .018;
+    const depth = .84 - t * .085;
     const lobes = 1 + (i % 3);
     const points = [];
     // Flat-ish top shelf across the waterline (left -> right)
@@ -169,7 +176,7 @@
     }
     points.push([Number((left + .01).toFixed(3)), Number((topY + .30).toFixed(3))]);
     points.push([Number((left - .018).toFixed(3)), Number((topY + .15).toFixed(3))]);
-    const cast = extraSideCasts[i];
+    const cast = extraSideCasts[i % extraSideCasts.length];
     const crew = cast.map((kind, ci) => {
       const u = (ci + .85) / (cast.length + .7);
       return { x: Number((left + width * (.14 + .72 * u)).toFixed(3)), y: Number((topY + .015).toFixed(3)), kind };
@@ -177,12 +184,12 @@
     window.FloeUndersideLevels.push({
       name,
       instruction: i === extraSideNames.length - 1
-        ? 'Final iceberg! Carve smoothly beneath all four friends and celebrate.'
+        ? 'Final Side View iceberg! Carve smoothly beneath all four friends and celebrate.'
         : 'Compact keel under stronger swell. Keep the shelf solid beneath the crew.',
-      target: Math.min(42, 34 + i),
-      minimumThickness: Number((.21 + t * .045).toFixed(3)),
+      target: Math.min(46, Math.round(33 + t * 13)),
+      minimumThickness: Number((.21 + t * .05).toFixed(3)),
       maxStrokes: 5,
-      tide: Number((.118 + t * .047).toFixed(3)),
+      tide: Number((.10 + t * .11).toFixed(3)),
       points,
       crew
     });
