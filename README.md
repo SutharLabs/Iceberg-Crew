@@ -1,6 +1,6 @@
 # Iceberg Crew
 
-Iceberg Crew is a freehand ice-cutting puzzle by SutharWorks. Draw cuts above or below the waterline and keep the polar crew afloat. The web game and offline Android app share the same 50-level campaign. Roblox has its own Rojo project.
+Iceberg Crew is a freehand ice-cutting puzzle by SutharLabs. Draw cuts above or below the waterline and keep the polar crew afloat. The web game and offline Android app share the same 50-level campaign. Roblox has its own Rojo project.
 
 | Platform | Project | Distribution |
 | --- | --- | --- |
