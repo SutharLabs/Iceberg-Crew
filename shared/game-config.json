@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "title": "Iceberg Crew",
+  "developer": "SutharLabs",
+  "publisher": "SutharLabs",
+  "species": {
+    "penguin": { "mass": 0.10, "clearance": 0.024, "displayName": "penguin" },
+    "fox":     { "mass": 0.11, "clearance": 0.032, "displayName": "fox" },
+    "seal":    { "mass": 0.16, "clearance": 0.037, "displayName": "seal" },
+    "bear":    { "mass": 0.23, "clearance": 0.045, "displayName": "polar bear" }
+  },
+  "physics": {
+    "surfaceStiffnessScale": 2.35,
+    "undersideStiffnessScale": 2.8,
+    "minStiffness": 0.26,
+    "surfaceMaxTiltRad": 0.22,
+    "undersideMaxTiltRad": 0.16,
+    "tipBreakTiltRad": 0.68,
+    "surfaceTideOffsetFactor": 0.28,
+    "undersideTideOffsetFactor": 0.18,
+    "wobbleReserveThreshold": 0.30,
+    "surfaceCutLimit": 5,
+    "minCutAreaRatio": 0.03
+  },
+  "scoring": {
+    "baseBonus": 600,
+    "cutPenalty": 70,
+    "precisionScale": 220,
+    "steadyBonus": 60,
+    "minWinScore": 100
+  },
+  "platforms": {
+    "web": "games/floe-keeper (HTML5/WebGL, 50 levels)",
+    "android": "android/ (synced offline copy of games/floe-keeper, 50 levels)",
+    "roblox": "roblox/ (Rojo/Luau port mirroring species, physics & scoring)"
+  }
+}
