@@ -54,7 +54,8 @@ Can you earn 3 stars on all 50 icebergs? Play Iceberg Crew by SutharLabs!
 | Asset Type | Required Size | File Path |
 | --- | --- | --- |
 | **Experience Icon** | `512 × 512` PNG | `roblox/assets/listing/roblox-icon-512x512.png` |
-| **Main Thumbnail (16:9)** | `1920 × 1080` PNG | `roblox/assets/listing/roblox-thumbnail-1920x1080.png` |
+| **Main Thumbnail (Roblox Upload, 16:9)** | `1920 × 1080` PNG | `roblox/assets/listing/roblox-thumbnail-1920x1080.png` |
+| **8K Master Thumbnail (16:9)** | `7680 × 4320` PNG | `roblox/assets/listing/roblox-thumbnail-8k-7680x4320.png` |
 | **Official Brand Logo** | `1200 × 400` PNG | `roblox/assets/icons/iceberg_crew_logo.png` |
 
 *(Tip: Add 1–2 extra in-game screenshots captured from Roblox Studio Play mode — e.g. a glowing slice preview across the iceberg and the "Everyone afloat!" 3-star win screen — for higher click-through rate.)*
