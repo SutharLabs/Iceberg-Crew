@@ -124,7 +124,7 @@ end
 -- Generates organic jagged fracture interior points between h1 and h2.
 local function buildFractureSeam(pStart: Vec2, pEnd: Vec2): { Vec2 }
 	local dx, dy = pEnd[1] - pStart[1], pEnd[2] - pStart[2]
-	local len = math.hypot(dx, dy)
+	local len = math.sqrt(dx * dx + dy * dy)
 	if len < 0.08 then
 		return {}
 	end

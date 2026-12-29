@@ -547,7 +547,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	local detachedCenter = CutGeometry.centroid(detached)
 	local retainedCenter = CutGeometry.centroid(nextPoly)
 	local dx, dy = detachedCenter[1] - retainedCenter[1], detachedCenter[2] - retainedCenter[2]
-	local dLen = math.max(0.001, math.hypot(dx, dy))
+	local dLen = math.max(0.001, math.sqrt(dx * dx + dy * dy))
 	local detachedDir = { dx / dLen, dy / dLen }
 	local impulse = cutAmount * dx * 3.8
 
