@@ -3,6 +3,7 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+Players.CharacterAutoLoads = false
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -161,6 +162,50 @@ local function ensureEnvironment()
 	lighting.ClockTime = 14.5
 end
 
+local function addWedgeTriangle(parent: Instance, a: Vector3, b: Vector3, c: Vector3, thickness: number, color: Color3, material: Enum.Material)
+	local ab, ac, bc = b - a, c - a, c - b
+	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if abd > acd and abd > bcd then
+		c, a = a, c
+	elseif acd > bcd and acd > abd then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local right = ac:Cross(ab).Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	if height < 0.02 then
+		return
+	end
+
+	local function makeWedge(wLen: number, cf: CFrame)
+		if wLen < 0.02 then
+			return
+		end
+		local w = Instance.new("WedgePart")
+		w.Anchored = true
+		w.CanCollide = false
+		w.CastShadow = true
+		w.Material = material
+		w.Color = color
+		w.Size = Vector3.new(thickness, height, wLen)
+		w.CFrame = cf
+		w.Parent = parent
+	end
+
+	local w1 = math.abs(ab:Dot(back))
+	if w1 > 0.02 then
+		local p1 = (a + b) * 0.5
+		makeWedge(w1, CFrame.fromMatrix(p1, right, up, back))
+	end
+	local w2 = math.abs(ac:Dot(back))
+	if w2 > 0.02 then
+		local p2 = (a + c) * 0.5
+		makeWedge(w2, CFrame.fromMatrix(p2, -right, up, -back))
+	end
+end
+
 local function buildBoardFolder(player: Player, st: PlayerState)
 	local existing = workspace:FindFirstChild("Board_" .. player.UserId)
 	if existing then
@@ -174,48 +219,66 @@ local function buildBoardFolder(player: Player, st: PlayerState)
 	local centroid = CutGeometry.centroid(st.poly)
 	local centerWorld = normToWorld(centroid)
 
-	-- Fan-triangulate polygon into clean flat snow-capped WedgeParts around the centroid
 	local iceModel = Instance.new("Model")
 	iceModel.Name = "SnowBlock"
 	iceModel.Parent = folder
 
+	-- Invisible pivot at the buoyancy centroid for clean CoM tilt + heave rotation.
+	local pivot = Instance.new("Part")
+	pivot.Name = "Pivot"
+	pivot.Anchored = true
+	pivot.CanCollide = false
+	pivot.Transparency = 1
+	pivot.Size = Vector3.new(0.5, 0.5, 0.5)
+	pivot.Position = Vector3.new(centerWorld.X, BOARD_Y - ICE_THICKNESS * 0.45, centerWorld.Z)
+	pivot.Parent = iceModel
+	iceModel.PrimaryPart = pivot
+
+	-- Render the TRUE cut polygon as a crisp snow top cap + deep glacial-cyan ice skirt.
 	local n = #st.poly
-	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
-	for _, p in ipairs(st.poly) do
-		local wp = normToWorld(p)
-		minX = math.min(minX, wp.X)
-		maxX = math.max(maxX, wp.X)
-		minZ = math.min(minZ, wp.Z)
-		maxZ = math.max(maxZ, wp.Z)
+	local topCenter = Vector3.new(centerWorld.X, BOARD_Y - 0.35, centerWorld.Z)
+	local iceCenter = Vector3.new(centerWorld.X, BOARD_Y - 1.55, centerWorld.Z)
+	for i = 1, n do
+		local wa = normToWorld(st.poly[i])
+		local wb = normToWorld(st.poly[(i % n) + 1])
+		addWedgeTriangle(
+			iceModel,
+			topCenter,
+			Vector3.new(wa.X, BOARD_Y - 0.35, wa.Z),
+			Vector3.new(wb.X, BOARD_Y - 0.35, wb.Z),
+			0.7,
+			Color3.fromRGB(236, 249, 255),
+			Enum.Material.Snow
+		)
+		addWedgeTriangle(
+			iceModel,
+			iceCenter,
+			Vector3.new(wa.X, BOARD_Y - 1.55, wa.Z),
+			Vector3.new(wb.X, BOARD_Y - 1.55, wb.Z),
+			1.9,
+			Color3.fromRGB(92, 186, 214),
+			Enum.Material.Ice
+		)
 	end
 
-	-- Core bounding slab for crisp collision/visual preview + rim vertices
-	local slab = Instance.new("Part")
-	slab.Name = "IceCore"
-	slab.Anchored = true
-	slab.CanCollide = false
-	slab.Material = Enum.Material.Snow
-	slab.Color = Color3.fromRGB(224, 245, 252)
-	slab.Size = Vector3.new(math.max(1, maxX - minX) * 0.78, ICE_THICKNESS, math.max(1, maxZ - minZ) * 0.78)
-	slab.Position = Vector3.new(centerWorld.X, BOARD_Y - ICE_THICKNESS * 0.5, centerWorld.Z)
-	slab.Parent = iceModel
-	iceModel.PrimaryPart = slab
-
+	-- Crisp frosted waterline bevel along each polygon edge
 	for i = 1, n do
 		local a = normToWorld(st.poly[i])
 		local b = normToWorld(st.poly[(i % n) + 1])
 		local edgeLen = (b - a).Magnitude
-		local mid = (a + b) * 0.5
-		local seg = Instance.new("Part")
-		seg.Name = "Rim_" .. i
-		seg.Anchored = true
-		seg.CanCollide = false
-		seg.Material = Enum.Material.Ice
-		seg.Color = Color3.fromRGB(168, 224, 242)
-		seg.Size = Vector3.new(edgeLen, ICE_THICKNESS * 1.04, 0.9)
-		seg.CFrame = CFrame.lookAt(Vector3.new(mid.X, BOARD_Y - ICE_THICKNESS * 0.52, mid.Z), Vector3.new(b.X, BOARD_Y - ICE_THICKNESS * 0.52, b.Z))
-			* CFrame.Angles(0, math.pi * 0.5, 0)
-		seg.Parent = iceModel
+		if edgeLen > 0.1 then
+			local mid = (a + b) * 0.5
+			local seg = Instance.new("Part")
+			seg.Name = "Rim_" .. i
+			seg.Anchored = true
+			seg.CanCollide = false
+			seg.Material = Enum.Material.Ice
+			seg.Color = Color3.fromRGB(190, 238, 252)
+			seg.Size = Vector3.new(edgeLen + 0.15, 0.28, 0.36)
+			seg.CFrame = CFrame.lookAt(Vector3.new(mid.X, BOARD_Y - 0.18, mid.Z), Vector3.new(b.X, BOARD_Y - 0.18, b.Z))
+				* CFrame.Angles(0, math.pi * 0.5, 0)
+			seg.Parent = iceModel
+		end
 	end
 
 	-- Place the cute crew atop the snow surface
