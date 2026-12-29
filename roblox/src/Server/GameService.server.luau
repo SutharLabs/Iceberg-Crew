@@ -1,7 +1,8 @@
 --!strict
--- Authoritative server-side Iceberg Crew game service for Roblox.
+-- Authoritative server-side Iceberg Crew game service for Roblox (polished arctic diorama).
 
 local DataStoreService = game:GetService("DataStoreService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 Players.CharacterAutoLoads = false
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,9 +13,8 @@ local CutGeometry = require(Shared:WaitForChild("CutGeometry"))
 
 local BOARD_SIZE = 28
 local BOARD_Y = 0
-local ICE_THICKNESS = 2.4
+local ICE_THICKNESS = 3.8
 
--- Remote setup
 local remotes = ReplicatedStorage:FindFirstChild("Remotes") :: Folder?
 if not remotes then
 	remotes = Instance.new("Folder")
@@ -81,85 +81,165 @@ local function normToWorld(pt: CutGeometry.Vec2): Vector3
 	return Vector3.new((pt[1] - 0.5) * BOARD_SIZE, BOARD_Y, (pt[2] - 0.5) * BOARD_SIZE)
 end
 
--- Build a cute stylized 3D animal rig using smooth Parts
-local function createAnimalModel(kind: string, pos: Vector3): Model
+-- Cute detailed polar animal rigs scaled up & angled slightly toward the camera.
+local function createAnimalModel(kind: string, pos: Vector3, yawDeg: number): Model
 	local model = Instance.new("Model")
 	model.Name = "Crew_" .. kind
+	local baseCf = CFrame.new(pos) * CFrame.Angles(0, math.rad(yawDeg), 0)
+	local scale = 1.42
 
-	local function ball(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material?): Part
+	local function part(name: string, shape: Enum.PartType, size: Vector3, offset: Vector3, rot: Vector3, color: Color3, material: Enum.Material?): Part
 		local p = Instance.new("Part")
 		p.Name = name
-		p.Shape = Enum.PartType.Ball
-		p.Size = size
+		p.Shape = shape
+		p.Size = size * scale
 		p.Color = color
 		p.Material = material or Enum.Material.SmoothPlastic
 		p.Anchored = true
 		p.CanCollide = false
-		p.Position = pos + offset
+		p.CastShadow = true
+		p.CFrame = baseCf * CFrame.new(offset * scale) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
 		p.Parent = model
 		return p
 	end
 
+	local function ball(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material?): Part
+		return part(name, Enum.PartType.Ball, size, offset, Vector3.zero, color, material)
+	end
+
 	local function addEyesAndBlush(headY: number, zOff: number, spread: number, eyeSize: number)
 		for _, side in ipairs({ -1, 1 }) do
-			ball("Eye", Vector3.new(eyeSize, eyeSize * 1.05, eyeSize * 0.65), Vector3.new(side * spread, headY + 0.12, zOff), Color3.fromRGB(22, 24, 30), Enum.Material.Glass)
-			ball("Catchlight", Vector3.new(eyeSize * 0.35, eyeSize * 0.35, eyeSize * 0.15), Vector3.new(side * spread - 0.04, headY + 0.19, zOff + eyeSize * 0.28), Color3.new(1, 1, 1), Enum.Material.Neon)
-			ball("Blush", Vector3.new(eyeSize * 0.9, eyeSize * 0.52, eyeSize * 0.3), Vector3.new(side * (spread + 0.18), headY - 0.08, zOff - 0.06), Color3.fromRGB(244, 176, 176))
+			ball("Eye", Vector3.new(eyeSize, eyeSize * 1.06, eyeSize * 0.65), Vector3.new(side * spread, headY + 0.12, zOff), Color3.fromRGB(18, 22, 28), Enum.Material.Glass)
+			ball("CatchlightMain", Vector3.new(eyeSize * 0.38, eyeSize * 0.38, eyeSize * 0.18), Vector3.new(side * spread - 0.05, headY + 0.21, zOff + eyeSize * 0.28), Color3.new(1, 1, 1), Enum.Material.Neon)
+			ball("CatchlightSub", Vector3.new(eyeSize * 0.19, eyeSize * 0.19, eyeSize * 0.12), Vector3.new(side * spread + 0.05, headY + 0.05, zOff + eyeSize * 0.27), Color3.fromRGB(220, 245, 255), Enum.Material.Neon)
+			ball("Blush", Vector3.new(eyeSize * 0.92, eyeSize * 0.50, eyeSize * 0.28), Vector3.new(side * (spread + 0.22), headY - 0.09, zOff - 0.06), Color3.fromRGB(246, 174, 178))
 		end
 	end
 
 	if kind == "penguin" then
-		ball("Body", Vector3.new(1.5, 1.9, 1.35), Vector3.new(0, 1.05, 0), Color3.fromRGB(72, 86, 98))
-		ball("Belly", Vector3.new(1.18, 1.5, 0.8), Vector3.new(0, 0.98, 0.34), Color3.fromRGB(238, 236, 230))
-		ball("Head", Vector3.new(1.32, 1.25, 1.2), Vector3.new(0, 2.15, 0.05), Color3.fromRGB(48, 56, 66))
-		ball("Bill", Vector3.new(0.42, 0.26, 0.52), Vector3.new(0, 2.02, 0.68), Color3.fromRGB(235, 157, 86))
-		addEyesAndBlush(2.15, 0.58, 0.28, 0.28)
+		ball("Body", Vector3.new(1.55, 1.95, 1.38), Vector3.new(0, 1.06, 0), Color3.fromRGB(64, 78, 92))
+		ball("Belly", Vector3.new(1.24, 1.56, 0.84), Vector3.new(0, 1.00, 0.34), Color3.fromRGB(244, 242, 236))
+		part("FlipperL", Enum.PartType.Ball, Vector3.new(0.32, 1.12, 0.52), Vector3.new(-0.82, 1.05, 0.02), Vector3.new(0, 0, -24), Color3.fromRGB(52, 64, 76))
+		part("FlipperR", Enum.PartType.Ball, Vector3.new(0.32, 1.12, 0.52), Vector3.new(0.82, 1.05, 0.02), Vector3.new(0, 0, 24), Color3.fromRGB(52, 64, 76))
+		ball("FootL", Vector3.new(0.48, 0.22, 0.68), Vector3.new(-0.34, 0.12, 0.24), Color3.fromRGB(232, 148, 72))
+		ball("FootR", Vector3.new(0.48, 0.22, 0.68), Vector3.new(0.34, 0.12, 0.24), Color3.fromRGB(232, 148, 72))
+		ball("Head", Vector3.new(1.42, 1.34, 1.28), Vector3.new(0, 2.22, 0.04), Color3.fromRGB(46, 54, 66))
+		ball("FaceMask", Vector3.new(1.12, 0.96, 0.72), Vector3.new(0, 2.15, 0.42), Color3.fromRGB(244, 242, 236))
+		part("Bill", Enum.PartType.Ball, Vector3.new(0.46, 0.26, 0.56), Vector3.new(0, 2.04, 0.76), Vector3.new(10, 0, 0), Color3.fromRGB(240, 158, 82))
+		addEyesAndBlush(2.22, 0.66, 0.30, 0.30)
 	elseif kind == "seal" then
-		ball("Body", Vector3.new(1.9, 1.25, 2.4), Vector3.new(0, 0.72, -0.2), Color3.fromRGB(182, 192, 192))
-		ball("Head", Vector3.new(1.48, 1.35, 1.35), Vector3.new(0, 1.38, 0.78), Color3.fromRGB(205, 212, 206))
-		ball("Nose", Vector3.new(0.38, 0.24, 0.26), Vector3.new(0, 1.22, 1.48), Color3.fromRGB(52, 66, 68))
-		addEyesAndBlush(1.42, 1.34, 0.34, 0.32)
+		part("Body", Enum.PartType.Ball, Vector3.new(1.95, 1.28, 2.48), Vector3.new(0, 0.68, -0.22), Vector3.new(-6, 0, 0), Color3.fromRGB(184, 198, 200))
+		ball("Belly", Vector3.new(1.52, 0.88, 1.85), Vector3.new(0, 0.52, -0.05), Color3.fromRGB(232, 236, 232))
+		part("FlipperL", Enum.PartType.Ball, Vector3.new(0.75, 0.24, 0.46), Vector3.new(-1.02, 0.28, 0.42), Vector3.new(0, -25, -14), Color3.fromRGB(132, 148, 152))
+		part("FlipperR", Enum.PartType.Ball, Vector3.new(0.75, 0.24, 0.46), Vector3.new(1.02, 0.28, 0.42), Vector3.new(0, 25, 14), Color3.fromRGB(132, 148, 152))
+		ball("Head", Vector3.new(1.58, 1.44, 1.44), Vector3.new(0, 1.42, 0.82), Color3.fromRGB(214, 222, 218))
+		ball("Muzzle", Vector3.new(0.92, 0.56, 0.62), Vector3.new(0, 1.18, 1.38), Color3.fromRGB(242, 240, 232))
+		ball("Nose", Vector3.new(0.38, 0.24, 0.26), Vector3.new(0, 1.26, 1.66), Color3.fromRGB(48, 60, 64))
+		addEyesAndBlush(1.48, 1.44, 0.36, 0.34)
 	elseif kind == "fox" then
-		ball("Body", Vector3.new(1.4, 1.4, 1.8), Vector3.new(0, 0.9, -0.15), Color3.fromRGB(214, 216, 212))
-		ball("Head", Vector3.new(1.45, 1.22, 1.38), Vector3.new(0, 1.72, 0.55), Color3.fromRGB(232, 234, 228))
-		ball("EarL", Vector3.new(0.46, 0.68, 0.32), Vector3.new(-0.46, 2.38, 0.38), Color3.fromRGB(220, 163, 162))
-		ball("EarR", Vector3.new(0.46, 0.68, 0.32), Vector3.new(0.46, 2.38, 0.38), Color3.fromRGB(220, 163, 162))
-		ball("Tail", Vector3.new(0.85, 0.85, 1.65), Vector3.new(0.68, 0.62, -1.05), Color3.fromRGB(236, 235, 228))
-		ball("Nose", Vector3.new(0.28, 0.22, 0.24), Vector3.new(0, 1.56, 1.28), Color3.fromRGB(40, 40, 42))
-		addEyesAndBlush(1.74, 1.15, 0.34, 0.29)
+		ball("Body", Vector3.new(1.46, 1.42, 1.88), Vector3.new(0, 0.90, -0.15), Color3.fromRGB(224, 228, 226))
+		ball("Chest", Vector3.new(1.16, 1.12, 0.92), Vector3.new(0, 0.94, 0.56), Color3.fromRGB(246, 244, 238))
+		ball("Head", Vector3.new(1.56, 1.32, 1.46), Vector3.new(0, 1.78, 0.58), Color3.fromRGB(240, 242, 236))
+		part("EarL", Enum.PartType.Ball, Vector3.new(0.48, 0.78, 0.34), Vector3.new(-0.48, 2.48, 0.38), Vector3.new(0, 0, -18), Color3.fromRGB(230, 234, 232))
+		part("EarR", Enum.PartType.Ball, Vector3.new(0.48, 0.78, 0.34), Vector3.new(0.48, 2.48, 0.38), Vector3.new(0, 0, 18), Color3.fromRGB(230, 234, 232))
+		part("EarInnerL", Enum.PartType.Ball, Vector3.new(0.28, 0.50, 0.16), Vector3.new(-0.48, 2.46, 0.50), Vector3.new(0, 0, -18), Color3.fromRGB(228, 168, 170))
+		part("EarInnerR", Enum.PartType.Ball, Vector3.new(0.28, 0.50, 0.16), Vector3.new(0.48, 2.46, 0.50), Vector3.new(0, 0, 18), Color3.fromRGB(228, 168, 170))
+		part("Tail", Enum.PartType.Ball, Vector3.new(0.88, 0.88, 1.72), Vector3.new(0.76, 0.62, -1.05), Vector3.new(14, -30, 0), Color3.fromRGB(240, 240, 234))
+		ball("Nose", Vector3.new(0.30, 0.22, 0.24), Vector3.new(0, 1.62, 1.34), Color3.fromRGB(36, 38, 42))
+		addEyesAndBlush(1.80, 1.24, 0.36, 0.31)
 	else -- polar bear
-		ball("Body", Vector3.new(2.35, 2.1, 2.75), Vector3.new(0, 1.18, -0.25), Color3.fromRGB(238, 236, 226))
-		ball("Head", Vector3.new(1.76, 1.62, 1.72), Vector3.new(0, 2.25, 0.85), Color3.fromRGB(246, 243, 232))
-		ball("EarL", Vector3.new(0.56, 0.56, 0.42), Vector3.new(-0.66, 2.95, 0.58), Color3.fromRGB(223, 176, 170))
-		ball("EarR", Vector3.new(0.56, 0.56, 0.42), Vector3.new(0.66, 2.95, 0.58), Color3.fromRGB(223, 176, 170))
-		ball("Nose", Vector3.new(0.44, 0.28, 0.32), Vector3.new(0, 2.08, 1.74), Color3.fromRGB(48, 56, 57))
-		addEyesAndBlush(2.30, 1.62, 0.40, 0.30)
+		ball("Body", Vector3.new(2.38, 2.12, 2.75), Vector3.new(0, 1.18, -0.25), Color3.fromRGB(242, 240, 232))
+		ball("Head", Vector3.new(1.88, 1.72, 1.82), Vector3.new(0, 2.30, 0.86), Color3.fromRGB(248, 246, 238))
+		ball("Muzzle", Vector3.new(1.06, 0.66, 0.82), Vector3.new(0, 2.02, 1.62), Color3.fromRGB(244, 240, 228))
+		ball("EarL", Vector3.new(0.60, 0.60, 0.44), Vector3.new(-0.70, 3.04, 0.58), Color3.fromRGB(240, 238, 230))
+		ball("EarR", Vector3.new(0.60, 0.60, 0.44), Vector3.new(0.70, 3.04, 0.58), Color3.fromRGB(240, 238, 230))
+		ball("EarInnerL", Vector3.new(0.36, 0.36, 0.22), Vector3.new(-0.70, 3.04, 0.74), Color3.fromRGB(228, 178, 174))
+		ball("EarInnerR", Vector3.new(0.36, 0.36, 0.22), Vector3.new(0.70, 3.04, 0.74), Color3.fromRGB(228, 178, 174))
+		ball("Nose", Vector3.new(0.46, 0.30, 0.34), Vector3.new(0, 2.12, 1.98), Color3.fromRGB(44, 52, 56))
+		addEyesAndBlush(2.38, 1.68, 0.42, 0.32)
 	end
 
 	return model
 end
 
--- Build the ocean & sky atmosphere once
+-- Rich arctic ocean + distant floating icebergs + crisp atmosphere
 local function ensureEnvironment()
 	if workspace:FindFirstChild("ArcticOcean") then
 		return
 	end
+	local env = Instance.new("Folder")
+	env.Name = "ArcticEnvironment"
+	env.Parent = workspace
+
 	local ocean = Instance.new("Part")
 	ocean.Name = "ArcticOcean"
 	ocean.Anchored = true
 	ocean.CanCollide = false
-	ocean.Size = Vector3.new(320, 4, 320)
-	ocean.Position = Vector3.new(0, BOARD_Y - 2.6, 0)
-	ocean.Color = Color3.fromRGB(16, 62, 84)
-	ocean.Material = Enum.Material.Glass
-	ocean.Transparency = 0.12
+	ocean.Size = Vector3.new(600, 6, 600)
+	ocean.Position = Vector3.new(0, BOARD_Y - 4.4, 0)
+	ocean.Color = Color3.fromRGB(11, 48, 70)
+	ocean.Material = Enum.Material.SmoothPlastic
+	ocean.Reflectance = 0.22
 	ocean.Parent = workspace
 
-	local lighting = game:GetService("Lighting")
-	lighting.Ambient = Color3.fromRGB(78, 118, 142)
-	lighting.OutdoorAmbient = Color3.fromRGB(110, 152, 176)
-	lighting.Brightness = 2.0
-	lighting.ClockTime = 14.5
+	-- Subtle shallow turquoise caustic pool right beneath the main iceberg
+	local pool = Instance.new("Part")
+	pool.Name = "CausticPool"
+	pool.Shape = Enum.PartType.Cylinder
+	pool.Anchored = true
+	pool.CanCollide = false
+	pool.Size = Vector3.new(0.15, 34, 34)
+	pool.CFrame = CFrame.new(0, BOARD_Y - 1.38, 0) * CFrame.Angles(0, 0, math.pi * 0.5)
+	pool.Color = Color3.fromRGB(42, 146, 176)
+	pool.Material = Enum.Material.Neon
+	pool.Transparency = 0.78
+	pool.Parent = env
+
+	-- Distant decorative icebergs for depth and scale
+	local bergs = {
+		{ pos = Vector3.new(-38, -1.2, -32), size = Vector3.new(18, 6.5, 11), rot = 18 },
+		{ pos = Vector3.new(34, -1.0, -38), size = Vector3.new(22, 8.0, 13), rot = -22 },
+		{ pos = Vector3.new(-46, -1.3, 6), size = Vector3.new(12, 3.8, 9), rot = 35 },
+		{ pos = Vector3.new(44, -1.2, -4), size = Vector3.new(14, 4.2, 10), rot = -15 },
+		{ pos = Vector3.new(2, -1.1, -56), size = Vector3.new(34, 11.5, 16), rot = 8 },
+	}
+	for i, b in ipairs(bergs) do
+		local berg = Instance.new("Part")
+		berg.Name = "DistantBerg_" .. i
+		berg.Anchored = true
+		berg.CanCollide = false
+		berg.Material = Enum.Material.Snow
+		berg.Color = Color3.fromRGB(200, 232, 245)
+		berg.Size = b.size
+		berg.CFrame = CFrame.new(b.pos) * CFrame.Angles(0, math.rad(b.rot), 0)
+		berg.Parent = env
+	end
+
+	-- Crisp sunlit arctic atmosphere
+	Lighting.Ambient = Color3.fromRGB(92, 134, 158)
+	Lighting.OutdoorAmbient = Color3.fromRGB(118, 164, 188)
+	Lighting.Brightness = 2.4
+	Lighting.ClockTime = 13.8
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 248, 232)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(48, 122, 154)
+
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atmo = Instance.new("Atmosphere")
+		atmo.Density = 0.28
+		atmo.Offset = 0.15
+		atmo.Color = Color3.fromRGB(132, 192, 214)
+		atmo.Decay = Color3.fromRGB(32, 78, 106)
+		atmo.Glare = 0.18
+		atmo.Haze = 1.6
+		atmo.Parent = Lighting
+	end
+	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Saturation = 0.14
+		cc.Contrast = 0.08
+		cc.Brightness = 0.03
+		cc.Parent = Lighting
+	end
 end
 
 local function addWedgeTriangle(parent: Instance, a: Vector3, b: Vector3, c: Vector3, thickness: number, color: Color3, material: Enum.Material)
@@ -196,13 +276,11 @@ local function addWedgeTriangle(parent: Instance, a: Vector3, b: Vector3, c: Vec
 
 	local w1 = math.abs(ab:Dot(back))
 	if w1 > 0.02 then
-		local p1 = (a + b) * 0.5
-		makeWedge(w1, CFrame.fromMatrix(p1, right, up, back))
+		makeWedge(w1, CFrame.fromMatrix((a + b) * 0.5, right, up, back))
 	end
 	local w2 = math.abs(ac:Dot(back))
 	if w2 > 0.02 then
-		local p2 = (a + c) * 0.5
-		makeWedge(w2, CFrame.fromMatrix(p2, -right, up, -back))
+		makeWedge(w2, CFrame.fromMatrix((a + c) * 0.5, -right, up, -back))
 	end
 end
 
@@ -223,45 +301,32 @@ local function buildBoardFolder(player: Player, st: PlayerState)
 	iceModel.Name = "SnowBlock"
 	iceModel.Parent = folder
 
-	-- Invisible pivot at the buoyancy centroid for clean CoM tilt + heave rotation.
 	local pivot = Instance.new("Part")
 	pivot.Name = "Pivot"
 	pivot.Anchored = true
 	pivot.CanCollide = false
 	pivot.Transparency = 1
 	pivot.Size = Vector3.new(0.5, 0.5, 0.5)
-	pivot.Position = Vector3.new(centerWorld.X, BOARD_Y - ICE_THICKNESS * 0.45, centerWorld.Z)
+	pivot.Position = Vector3.new(centerWorld.X, BOARD_Y - ICE_THICKNESS * 0.4, centerWorld.Z)
 	pivot.Parent = iceModel
 	iceModel.PrimaryPart = pivot
 
-	-- Render the TRUE cut polygon as a crisp snow top cap + deep glacial-cyan ice skirt.
 	local n = #st.poly
-	local topCenter = Vector3.new(centerWorld.X, BOARD_Y - 0.35, centerWorld.Z)
-	local iceCenter = Vector3.new(centerWorld.X, BOARD_Y - 1.55, centerWorld.Z)
+	local topCenter = Vector3.new(centerWorld.X, BOARD_Y - 0.36, centerWorld.Z)
+	local midCenter = Vector3.new(centerWorld.X, BOARD_Y - 1.55, centerWorld.Z)
+	local deepCenter = Vector3.new(centerWorld.X, BOARD_Y - 2.95, centerWorld.Z)
 	for i = 1, n do
 		local wa = normToWorld(st.poly[i])
 		local wb = normToWorld(st.poly[(i % n) + 1])
-		addWedgeTriangle(
-			iceModel,
-			topCenter,
-			Vector3.new(wa.X, BOARD_Y - 0.35, wa.Z),
-			Vector3.new(wb.X, BOARD_Y - 0.35, wb.Z),
-			0.7,
-			Color3.fromRGB(236, 249, 255),
-			Enum.Material.Snow
-		)
-		addWedgeTriangle(
-			iceModel,
-			iceCenter,
-			Vector3.new(wa.X, BOARD_Y - 1.55, wa.Z),
-			Vector3.new(wb.X, BOARD_Y - 1.55, wb.Z),
-			1.9,
-			Color3.fromRGB(92, 186, 214),
-			Enum.Material.Ice
-		)
+		-- Crisp frosted snow top layer
+		addWedgeTriangle(iceModel, topCenter, Vector3.new(wa.X, BOARD_Y - 0.36, wa.Z), Vector3.new(wb.X, BOARD_Y - 0.36, wb.Z), 0.72, Color3.fromRGB(240, 250, 255), Enum.Material.Snow)
+		-- Luminous turquoise mid-glacier band
+		addWedgeTriangle(iceModel, midCenter, Vector3.new(wa.X, BOARD_Y - 1.55, wa.Z), Vector3.new(wb.X, BOARD_Y - 1.55, wb.Z), 1.68, Color3.fromRGB(96, 198, 224), Enum.Material.Ice)
+		-- Deep abyssal ice keel layer for authentic 3D thickness
+		addWedgeTriangle(iceModel, deepCenter, Vector3.new(wa.X, BOARD_Y - 2.95, wa.Z), Vector3.new(wb.X, BOARD_Y - 2.95, wb.Z), 1.25, Color3.fromRGB(36, 118, 152), Enum.Material.Ice)
 	end
 
-	-- Crisp frosted waterline bevel along each polygon edge
+	-- Soft foam waterline rim around each outer edge
 	for i = 1, n do
 		local a = normToWorld(st.poly[i])
 		local b = normToWorld(st.poly[(i % n) + 1])
@@ -269,22 +334,24 @@ local function buildBoardFolder(player: Player, st: PlayerState)
 		if edgeLen > 0.1 then
 			local mid = (a + b) * 0.5
 			local seg = Instance.new("Part")
-			seg.Name = "Rim_" .. i
+			seg.Name = "Foam_" .. i
 			seg.Anchored = true
 			seg.CanCollide = false
-			seg.Material = Enum.Material.Ice
-			seg.Color = Color3.fromRGB(190, 238, 252)
-			seg.Size = Vector3.new(edgeLen + 0.15, 0.28, 0.36)
-			seg.CFrame = CFrame.lookAt(Vector3.new(mid.X, BOARD_Y - 0.18, mid.Z), Vector3.new(b.X, BOARD_Y - 0.18, b.Z))
+			seg.Material = Enum.Material.SmoothPlastic
+			seg.Color = Color3.fromRGB(204, 246, 255)
+			seg.Transparency = 0.25
+			seg.Size = Vector3.new(edgeLen + 0.25, 0.22, 0.55)
+			seg.CFrame = CFrame.lookAt(Vector3.new(mid.X, BOARD_Y - 1.32, mid.Z), Vector3.new(b.X, BOARD_Y - 1.32, b.Z))
 				* CFrame.Angles(0, math.pi * 0.5, 0)
 			seg.Parent = iceModel
 		end
 	end
 
-	-- Place the cute crew atop the snow surface
-	for _, animal in ipairs(lvl.crew) do
+	-- Place cute crew angled warmly toward the camera
+	for i, animal in ipairs(lvl.crew) do
 		local wp = normToWorld({ animal.x, animal.y })
-		local rig = createAnimalModel(animal.kind, Vector3.new(wp.X, BOARD_Y, wp.Z))
+		local yaw = (i % 2 == 0) and -16 or 14
+		local rig = createAnimalModel(animal.kind, Vector3.new(wp.X, BOARD_Y, wp.Z), yaw)
 		rig.Parent = iceModel
 	end
 end
@@ -303,9 +370,11 @@ local function loadProgress(player: Player)
 	local ok, data = pcall(function()
 		return store:GetAsync("u_" .. player.UserId)
 	end)
-	if ok and type(data) == "table" then
-		local savedUnlock = tonumber(data.highestUnlocked) or 1
-		defaultData.highestUnlocked = math.clamp(math.floor(savedUnlock == savedUnlock and savedUnlock or 1), 1, #Levels.Campaign)
+	if not ok then
+		return defaultData, false
+	end
+	if type(data) == "table" then
+		defaultData.highestUnlocked = math.clamp(tonumber(data.highestUnlocked) or 1, 1, #Levels.Campaign)
 		defaultData.bestScore = math.max(0, tonumber(data.bestScore) or 0)
 		if type(data.levelStars) == "table" then
 			for i = 1, #Levels.Campaign do
@@ -318,17 +387,15 @@ local function loadProgress(player: Player)
 			end
 		end
 	end
-	return defaultData, ok
+	return defaultData, true
 end
 
 local function saveProgress(player: Player, st: PlayerState)
-	local store = progressStore
-	-- A failed read must not replace an existing cloud save with the session defaults.
-	if not store or not st.canSaveProgress then
+	if not progressStore or not st.canSaveProgress then
 		return
 	end
 	pcall(function()
-		store:SetAsync("u_" .. player.UserId, {
+		progressStore:SetAsync("u_" .. player.UserId, {
 			highestUnlocked = st.highestUnlocked,
 			bestScore = st.bestScore,
 			levelStars = st.levelStars,
@@ -337,18 +404,11 @@ local function saveProgress(player: Player, st: PlayerState)
 	end)
 end
 
-local function nextCampaignLevel(st: PlayerState): number?
-	if st.mode == "campaign" and st.won and st.levelIndex < st.highestUnlocked and st.levelIndex < #Levels.Campaign then
-		return st.levelIndex + 1
-	end
-	return nil
-end
-
 local function pushState(player: Player, st: PlayerState, impulse: number?)
 	local lvl = getLevel(st)
 	local stability = CutGeometry.assessStability(st.poly, lvl.crew, lvl.margin, lvl.tide)
 	local removedRatio = st.removed / math.max(0.01, st.originArea)
-	local payload = {
+	stateUpdated:FireClient(player, {
 		mode = st.mode,
 		levelIndex = st.levelIndex,
 		levelName = lvl.name,
@@ -363,7 +423,6 @@ local function pushState(player: Player, st: PlayerState, impulse: number?)
 		levelStars = st.levelStars,
 		levelBestScores = st.levelBestScores,
 		canUndo = st.previous ~= nil and not st.lost and not st.won,
-		canAdvance = nextCampaignLevel(st) ~= nil,
 		lost = st.lost,
 		won = st.won,
 		status = st.status,
@@ -373,8 +432,7 @@ local function pushState(player: Player, st: PlayerState, impulse: number?)
 		heaveTarget = math.min(1.6, removedRatio * 2.4),
 		impulse = impulse or 0,
 		poly = st.poly,
-	}
-	stateUpdated:FireClient(player, payload)
+	})
 end
 
 local function beginLevel(player: Player, st: PlayerState, mode: "training" | "campaign", index: number)
@@ -397,15 +455,12 @@ end
 
 local function onPlayerAdded(player: Player)
 	ensureEnvironment()
-	local saved, canSaveProgress = loadProgress(player)
-	if player.Parent ~= Players or playerStates[player] then
-		return
-	end
+	local saved, canSave = loadProgress(player)
 	local st: PlayerState = {
 		mode = "campaign",
 		levelIndex = 1,
 		highestUnlocked = saved.highestUnlocked,
-		canSaveProgress = canSaveProgress,
+		canSaveProgress = canSave,
 		bestScore = saved.bestScore,
 		levelStars = saved.levelStars,
 		levelBestScores = saved.levelBestScores,
@@ -420,18 +475,7 @@ local function onPlayerAdded(player: Player)
 		status = "",
 	}
 	playerStates[player] = st
-	beginLevel(player, st, "campaign", saved.highestUnlocked)
-end
-
-local function cutPoint(value: any): CutGeometry.Vec2?
-	if type(value) ~= "table" then
-		return nil
-	end
-	local x, y = value[1], value[2]
-	if type(x) ~= "number" or type(y) ~= "number" or not (math.abs(x) < math.huge and math.abs(y) < math.huge) then
-		return nil
-	end
-	return { x, y }
+	beginLevel(player, st, "campaign", 1)
 end
 
 requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
@@ -439,10 +483,11 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	if not st or st.lost or st.won then
 		return
 	end
-	local a, b = cutPoint(pA), cutPoint(pB)
-	if not a or not b then
+	if type(pA) ~= "table" or type(pB) ~= "table" then
 		return
 	end
+	local a: CutGeometry.Vec2 = { tonumber(pA[1]) or 0, tonumber(pA[2]) or 0 }
+	local b: CutGeometry.Vec2 = { tonumber(pB[1]) or 0, tonumber(pB[2]) or 0 }
 	local lvl = getLevel(st)
 
 	local pieces, err = CutGeometry.splitLine(st.poly, a, b)
@@ -476,7 +521,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	local detached = pieces[3 - keepIndex]
 	for _, animal in ipairs(lvl.crew) do
 		local spec = Levels.Species[animal.kind] or Levels.Species.penguin
-		if CutGeometry.distanceToSegment(a, b, { animal.x, animal.y }) < spec.clearance then
+		if CutGeometry.distanceToBoundary(nextPoly, { animal.x, animal.y }) < spec.clearance then
 			st.status = "Give the " .. spec.name .. " more room around the cut."
 			pushState(player, st, 0)
 			return
@@ -525,8 +570,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 			st.highestUnlocked = math.max(st.highestUnlocked, math.min(st.levelIndex + 1, #Levels.Campaign))
 			saveProgress(player, st)
 		end
-		local summary = st.mode == "campaign" and st.levelIndex == #Levels.Campaign and "Campaign complete!" or "Everyone afloat!"
-		st.status = string.format("%s %d★ · %d pts", summary, stars, st.score)
+		st.status = string.format("Everyone afloat! %d★ · %d pts", stars, st.score)
 	elseif st.cuts >= lvl.maxCuts then
 		st.lost = true
 		st.status = "Out of cuts. Try taking larger pieces from opposite edges."
@@ -543,14 +587,11 @@ requestAction.OnServerEvent:Connect(function(player: Player, action: any, arg: a
 	if not st then
 		return
 	end
-	if action == "sync" then
-		pushState(player, st)
-	elseif action == "restart" then
+	if action == "restart" then
 		beginLevel(player, st, st.mode, st.levelIndex)
 	elseif action == "next" then
-		local nextIdx = nextCampaignLevel(st)
-		if nextIdx then
-			beginLevel(player, st, "campaign", nextIdx)
+		if st.levelIndex < #Levels.Campaign then
+			beginLevel(player, st, "campaign", st.levelIndex + 1)
 		end
 	elseif action == "select" and type(arg) == "number" then
 		local idx = math.clamp(math.floor(arg), 1, #Levels.Campaign)
