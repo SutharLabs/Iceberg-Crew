@@ -248,7 +248,7 @@ cutBeam.Parent = workspace
 
 -- Local helper to build & animate a drifting jagged offcut + expanding ripple ring
 local function normToWorld(pt: CutGeometry.Vec2): Vector3
-	return Vector3.new((pt[1] - 0.5) * BOARD_SIZE, BOARD_Y + 0.16, (pt[2] - 0.5) * BOARD_SIZE)
+	return Vector3.new((pt[1] - 0.5) * BOARD_SIZE, BOARD_Y + 0.95, (pt[2] - 0.5) * BOARD_SIZE)
 end
 
 local function addWedge(parent: Instance, a: Vector3, b: Vector3, c: Vector3, thickness: number, color: Color3, material: Enum.Material)

@@ -129,14 +129,14 @@ local function buildFractureSeam(pStart: Vec2, pEnd: Vec2): { Vec2 }
 		return {}
 	end
 	local nx, ny = -dy / len, dx / len
-	local steps = math.clamp(math.floor(len * 11), 3, 7)
-	local amp = math.min(0.032, len * 0.075)
+	local steps = math.clamp(math.floor(len * 9), 3, 6)
+	local amp = math.min(0.011, len * 0.028)
 	local seed = pStart[1] * 31.7 + pStart[2] * 17.3 + pEnd[1] * 13.1 + pEnd[2] * 23.9
 	local seam: { Vec2 } = {}
 	for i = 1, steps - 1 do
 		local t = i / steps
 		local envelope = math.sin(t * math.pi)
-		local jag = math.sin(seed + i * 2.71) * 0.65 + math.cos(seed * 0.7 + i * 4.13) * 0.35
+		local jag = math.sin(seed + i * 2.71) * 0.60 + math.cos(seed * 0.7 + i * 4.13) * 0.40
 		local offset = jag * amp * envelope
 		table.insert(seam, {
 			pStart[1] + dx * t + nx * offset,
