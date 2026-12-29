@@ -548,7 +548,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	local detached = pieces[3 - keepIndex]
 	for _, animal in ipairs(lvl.crew) do
 		local spec = Levels.Species[animal.kind] or Levels.Species.penguin
-		if CutGeometry.distanceToBoundary(nextPoly, { animal.x, animal.y }) < spec.clearance then
+		if CutGeometry.distanceToBoundary(nextPoly, { animal.x, animal.y }) < math.min(0.015, spec.clearance) then
 			st.status = "Give the " .. spec.name .. " more room around the cut."
 			pushState(player, st, 0)
 			return
@@ -556,7 +556,7 @@ requestCut.OnServerEvent:Connect(function(player: Player, pA: any, pB: any)
 	end
 
 	local cutAmount = CutGeometry.area(detached)
-	if cutAmount < st.originArea * 0.03 then
+	if cutAmount < st.originArea * 0.01 then
 		st.status = "Trim a larger piece of ice."
 		pushState(player, st, 0)
 		return
