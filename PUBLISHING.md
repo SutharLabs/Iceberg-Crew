@@ -14,6 +14,7 @@ One-stop index for **every store, portal, build artifact, listing copy, and visu
 | **Roblox** (Luau / Studio) | **Place saved, ready to publish** | `builds/roblox/iceberg-crew-roblox.rbxl` | [docs/publishing/ROBLOX.md](docs/publishing/ROBLOX.md) · [roblox/ROBLOX_LISTING_MATERIALS.md](roblox/ROBLOX_LISTING_MATERIALS.md) | Create on https://create.roblox.com/dashboard/creations |
 | **CrazyGames** (HTML5 / SDK v3) | **Ready (submissions paused until Jan 10)** | `games/floe-keeper/package-crazygames.ps1` → `release/iceberg-crew-crazygames.zip` | [docs/publishing/CRAZYGAMES.md](docs/publishing/CRAZYGAMES.md) | https://developer.crazygames.com/ |
 | **Facebook Instant Games** (Meta) | **Build ready for Meta upload** | `builds/facebook/iceberg-crew-facebook.zip` (also `release/`) | [docs/publishing/FACEBOOK_INSTANT_GAMES.md](docs/publishing/FACEBOOK_INSTANT_GAMES.md) | https://developers.facebook.com/ |
+| **YouTube Playables** (Google) | **Build ready for portal upload** | `builds/youtube/iceberg-crew-youtube.zip` (also `release/`) | [docs/publishing/YOUTUBE_PLAYABLES.md](docs/publishing/YOUTUBE_PLAYABLES.md) | https://developers.google.com/youtube/gaming/playables |
 | **Android** (Offline WebView APK) | **CI automated via GitHub Actions** | `.github/workflows/build-apk.yml` (`com.sutharlabs.icebergcrew.debug`) | `android/` (`sync-offline-assets.ps1`) | GitHub Actions Artifacts |
 
 ---
