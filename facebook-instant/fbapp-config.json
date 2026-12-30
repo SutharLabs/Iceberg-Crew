@@ -1,0 +1,15 @@
+{
+  "instant_games": {
+    "platform_version": "RICH_GAMEPLAY",
+    "custom_update_templates": {
+      "level_complete": {
+        "example": "I just kept the entire Iceberg Crew afloat with 3 stars!"
+      }
+    },
+    "navigation_menu_version": "NAV_FLOATING",
+    "orientation": "PORTRAIT",
+    "surface_config": {
+      "mobile_safe_area": true
+    }
+  }
+}
